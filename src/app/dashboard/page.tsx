@@ -1,12 +1,15 @@
 "use client";
-
 import { useEffect, useState } from "react";
-import { signOut } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import DashboardHeader from "@/components/ui/DashboardHeader";
 import { Locale } from "@/i18n";
 
 export default function DashboardPage() {
-  const userId = "64a5f1e8b91a2c3d4e5f6a7b";
+  const { data: session } = useSession();
+
+  // Obtener el ID real del usuario desde la sesión
+  const userId = (session?.user as any)?.id || session?.user?.email || "";
+
   const [locale, setLocale] = useState<Locale>("es");
   const [t] = useState({
     logout: "Cerrar Sesión",
@@ -21,9 +24,9 @@ export default function DashboardPage() {
 
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [userData, setUserData] = useState({
-    name: "Usuario Demo",
-    email: "usuario@example.com",
-    phone: "+58 412 0000000",
+    name: "Cargando...",
+    email: "Cargando...",
+    phone: "Sin registrar",
   });
 
   const [currency, setCurrency] = useState("USDT");
@@ -32,12 +35,29 @@ export default function DashboardPage() {
   const [withdrawing, setWithdrawing] = useState(false);
   const [message, setMessage] = useState("");
 
-  const assignedDepositAddress = "0x71C8F8d51583556272F9671d1D0a1b55018e6922";
+  const [assignedDepositAddress, setAssignedDepositAddress] = useState("Cargando dirección...");
+
   const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${assignedDepositAddress}&color=000000&bgcolor=ffffff`;
 
   const fetchData = async () => {
+    if (!userId) return;
+
     try {
       setLoading(true);
+
+      // Cargar Perfil Real desde MongoDB
+      const resUser = await fetch(`/api/user/profile?userId=${userId}`);
+      if (resUser.ok) {
+        const userDataRes = await resUser.json();
+        if (userDataRes.success && userDataRes.user) {
+          setUserData(userDataRes.user);
+          if (userDataRes.user.depositAddress) {
+            setAssignedDepositAddress(userDataRes.user.depositAddress);
+          }
+        }
+      }
+
+      // Cargar Balances del Ledger
       const resBal = await fetch(`/api/wallet/balance?userId=${userId}`);
       const contentTypeBal = resBal.headers.get("content-type");
       if (resBal.ok && contentTypeBal && contentTypeBal.includes("application/json")) {
@@ -45,6 +65,7 @@ export default function DashboardPage() {
         if (dataBal.success) setBalances(dataBal.balances);
       }
 
+      // Cargar Transacciones
       const resTx = await fetch(`/api/wallet/transactions?userId=${userId}`);
       const contentTypeTx = resTx.headers.get("content-type");
       if (resTx.ok && contentTypeTx && contentTypeTx.includes("application/json")) {
@@ -59,7 +80,9 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    fetchData();
+    if (userId) {
+      fetchData();
+    }
   }, [userId]);
 
   const handleLogout = async () => {
@@ -111,8 +134,8 @@ export default function DashboardPage() {
     alert("¡Dirección copiada al portapapeles!");
   };
 
-  const depositsHistory = transactions.filter(tx => tx.type === "DEPOSIT");
-  const withdrawalsHistory = transactions.filter(tx => tx.type === "WITHDRAWAL");
+  const depositsHistory = transactions.filter((tx) => tx.type === "DEPOSIT");
+  const withdrawalsHistory = transactions.filter((tx) => tx.type === "WITHDRAWAL");
 
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100 font-sans">

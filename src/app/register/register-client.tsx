@@ -107,7 +107,7 @@ export default function RegisterClient({ lang, t }: { lang: Locale; t: any }) {
             disabled={loading}
             className="w-full py-2.5 px-4 bg-emerald-500 hover:bg-emerald-400 text-gray-950 rounded-xl font-bold text-sm transition shadow-lg shadow-emerald-500/20 disabled:opacity-50"
           >
-            {loading ? (t.loadingRegister || "Registrando...") : (t.freeAccount || "Crear Cuenta")}
+            {loading ? (t.Registering || "Registrando...") : (t.freeAccount || "Crear Cuenta")}
           </button>
         </form>
 

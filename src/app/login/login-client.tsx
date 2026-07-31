@@ -34,7 +34,7 @@ export default function LoginClient({ lang, t }: { lang: Locale; t: any }) {
       if (result?.error) {
         setError(t.invalidCredentialsError || "Credenciales inválidas o error de acceso");
       } else {
-        router.push("/");
+        router.push("/dashboard");
         router.refresh();
       }
     } catch (err) {
