@@ -1,18 +1,35 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import LootiaBrand from "@/components/ui/LootiaBrand";
 import LanguageSelector from "@/components/ui/LanguageSelector";
 import { Locale } from "@/i18n";
 
 interface DashboardHeaderProps {
   userId: string;
-  locale?: Locale;
-  setLocale?: (locale: Locale) => void;
+  locale: Locale;
   onLogout: () => void;
-  t?: any;
+  t?: {
+    logout?: string;
+  };
 }
 
-export default function DashboardHeader({ userId, locale = "es", setLocale = () => {}, onLogout, t = {} }: DashboardHeaderProps) {
+export default function DashboardHeader({
+  userId,
+  locale,
+  onLogout,
+  t = {},
+}: DashboardHeaderProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const handleLocaleChange = (newLocale: Locale) => {
+    if (!pathname) return;
+    const segments = pathname.split("/");
+    segments[1] = newLocale;
+    router.push(segments.join("/"));
+  };
+
   return (
     <header className="border-b border-zinc-800 bg-zinc-900/60 backdrop-blur sticky top-0 z-50 px-6 py-4 flex justify-between items-center">
       <div className="flex items-center space-x-3">
@@ -20,9 +37,13 @@ export default function DashboardHeader({ userId, locale = "es", setLocale = () 
       </div>
 
       <div className="flex items-center space-x-4">
-        <LanguageSelector currentLocale={locale} onLocaleChange={setLocale} />
+        <LanguageSelector currentLocale={locale} onLocaleChange={handleLocaleChange} />
 
-        <span className="text-xs text-zinc-400 hidden sm:inline">ID: {userId.substring(0, 8)}...</span>
+        {userId && (
+          <span className="text-xs text-zinc-400 hidden sm:inline">
+            ID: {userId.substring(0, 8)}...
+          </span>
+        )}
 
         <button
           onClick={onLogout}
@@ -34,4 +55,3 @@ export default function DashboardHeader({ userId, locale = "es", setLocale = () 
     </header>
   );
 }
-

@@ -5,36 +5,51 @@ import { deriveUserDepositAddress } from "@/lib/crypto";
 
 export async function POST(request: Request) {
   try {
-    const { name, email, password } = await request.json();
+    const { username, name, email, password } = await request.json();
 
-    if (!name || !email || !password) {
+    if (!username || !name || !email || !password) {
       return NextResponse.json(
         { error: "Faltan datos obligatorios" },
         { status: 400 }
       );
     }
 
+    const cleanUsername = username.trim().toLowerCase();
+    const cleanEmail = email.trim().toLowerCase();
+
     const client = await clientPromise;
     const db = client.db();
-    
-    const existingUser = await db.collection("users").findOne({ email });
+
+    // Validar si el email o el username ya están en uso
+    const existingUser = await db.collection("users").findOne({
+      $or: [{ email: cleanEmail }, { username: cleanUsername }],
+    });
+
     if (existingUser) {
-      return NextResponse.json(
-        { error: "El correo electrónico ya está registrado" },
-        { status: 400 }
-      );
+      if (existingUser.email === cleanEmail) {
+        return NextResponse.json(
+          { error: "El correo electrónico ya está registrado" },
+          { status: 400 }
+        );
+      }
+      if (existingUser.username === cleanUsername) {
+        return NextResponse.json(
+          { error: "El nombre de usuario ya está en uso" },
+          { status: 400 }
+        );
+      }
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Obtener el número actual de usuarios para usarlo como índice secuencial único
+    // Obtener número actual para índice secuencial
     const userCount = await db.collection("users").countDocuments();
     const depositIndex = userCount;
 
-    // Derivar la dirección única usando MASTER_XPUB del .env.local
-    const xpub = process.env.MASTER_XPUB || ""; 
+    // Derivar la dirección de depósito
+    const xpub = process.env.MASTER_XPUB || "";
     let depositAddress = "";
-    
+
     if (xpub) {
       try {
         depositAddress = deriveUserDepositAddress(xpub, depositIndex);
@@ -44,8 +59,9 @@ export async function POST(request: Request) {
     }
 
     const result = await db.collection("users").insertOne({
-      name,
-      email,
+      username: cleanUsername,
+      name: name.trim(),
+      email: cleanEmail,
       password: hashedPassword,
       depositIndex,
       depositAddress,

@@ -45,12 +45,21 @@ export const landing = {
     ecosystems: "支持的生态系统",
   },
   jp: {
-    tagline: "ゲームとデジタル資産のための自動カストディおよび仲介プラットフォーム。",
+    tagline: "ゲームとデジタル資産のための自動カストディお よび仲介プラットフォーム。",
     freeAccount: "無料アカウント作成",
     heroDesc: "デジタル資産とゲームアカウントの安全な取引のための究極のカストディおよび自動仲介プラットフォーム。",
     protectedTx: "保護された取引",
     successRate: "信頼・成功率",
     zeroScams: "詐欺ゼロ",
     ecosystems: "対応エコシステム",
+  },
+  de: {
+    tagline: "Die automatisierte Treuhand- und Schlichtungsplattform für Spiele und digitale Assets.",
+    freeAccount: "Kostenloses Konto erstellen",
+    heroDesc: "Der ultimative automatisierte Treuhand- und Schlichtungsvermittler für den sicheren Handel mit digitalen Assets und Spiel-Accounts.",
+    protectedTx: "Geschützte Transaktionen",
+    successRate: "Erfolgs- und Vertrauensrate",
+    zeroScams: "0% Betrug",
+    ecosystems: "Unterstützte Ökosysteme",
   },
 };

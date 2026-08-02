@@ -3,43 +3,33 @@ import { landing } from "./dictionaries/landing";
 import { auth } from "./dictionaries/auth";
 import { dashboard } from "./dictionaries/dashboard";
 
-export const dictionaries = {
-  es: {
-    ...common.es,
-    ...landing.es,
-    ...auth.es,
-    ...dashboard.es,
-  },
-  en: {
-    ...common.en,
-    ...landing.en,
-    ...auth.en,
-    ...dashboard.en,
-  },
-  pt: {
-    ...common.pt,
-    ...landing.pt,
-    ...auth.pt,
-    ...dashboard.pt,
-  },
-  fr: {
-    ...common.fr,
-    ...landing.fr,
-    ...auth.fr,
-    ...dashboard.fr,
-  },
-  zh: {
-    ...common.zh,
-    ...landing.zh,
-    ...auth.zh,
-    ...dashboard.zh,
-  },
-  jp: {
-    ...common.jp,
-    ...landing.jp,
-    ...auth.jp,
-    ...dashboard.jp,
-  },
-};
+export type Locale = "es" | "en" | "pt" | "fr" | "de" | "zh" | "jp";
 
-export type Locale = keyof typeof dictionaries;
+const locales: Locale[] = ["es", "en", "pt", "fr", "de", "zh", "jp"];
+
+export const dictionaries = locales.reduce((acc, lang) => {
+  acc[lang] = {
+    ...(common[lang] || common.en),
+    ...(landing[lang] || landing.en),
+  };
+  return acc;
+}, {} as Record<Locale, Record<string, string>>);
+
+export async function getDictionary(lang: Locale, namespace?: string) {
+  const currentLang = locales.includes(lang) ? lang : "en";
+
+  if (namespace === "dashboard" && dashboard) {
+    return {
+      ...(dashboard.en || {}),
+      ...(dashboard[currentLang] || {}),
+    };
+  }
+  if (namespace === "auth" && auth) {
+    return {
+      ...(auth.en || {}),
+      ...(auth[currentLang] || {}),
+    };
+  }
+
+  return dictionaries[currentLang] || dictionaries.en;
+}

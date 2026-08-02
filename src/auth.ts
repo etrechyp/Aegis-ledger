@@ -16,7 +16,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Credentials({
       name: "Credentials",
       credentials: {
-        email: { label: "Email", type: "email" },
+        email: { label: "Email/Username", type: "text" },
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
@@ -24,11 +24,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           throw new Error("Credenciales incompletas");
         }
 
+        const input = (credentials.email as string).trim().toLowerCase();
+
         const client = await clientPromise;
         const db = client.db();
-        
+
+        // Permite iniciar sesión buscando por Email O por Username
         const user = await db.collection("users").findOne({
-          email: credentials.email,
+          $or: [{ email: input }, { username: input }],
         });
 
         if (!user || !user.password) {
@@ -46,6 +49,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         return {
           id: user._id.toString(),
+          username: user.username,
           name: user.name,
           email: user.email,
           image: user.image,
@@ -57,12 +61,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async session({ session, token }) {
       if (token && session.user) {
         session.user.id = token.sub as string;
+        (session.user as any).username = token.username;
       }
       return session;
     },
     async jwt({ token, user }) {
       if (user) {
         token.sub = user.id;
+        token.username = (user as any).username;
       }
       return token;
     },
