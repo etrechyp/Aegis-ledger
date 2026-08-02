@@ -4,16 +4,15 @@ import LanguageSelector from "@/components/ui/LanguageSelector";
 import { dictionaries, Locale } from "@/i18n";
 
 export default function Footer({ lang = "en" }: { lang?: Locale }) {
-  const t = dictionaries[lang] || dictionaries.en;
-
+  const t = dictionaries[lang] || dictionaries.en;         
   return (
     <footer className="border-t border-gray-800/80 bg-gray-950 text-gray-400 text-sm z-10 pt-12 pb-8 px-6">
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 pb-12 border-b border-gray-800/60">
 
         {/* Columna de Marca */}
-        <div className="space-y-4 md:col-span-1">
+        <div className="space-y-4 md:col-span-1">                    
           <Link href={`/${lang}`} className="inline-block">
-            <LootiaBrand className="h-8 w-auto" />
+            <LootiaBrand className="h-8 w-auto" />                   
           </Link>
           <p className="text-xs text-gray-500 leading-relaxed">
             {t.tagline}
@@ -38,6 +37,8 @@ export default function Footer({ lang = "en" }: { lang?: Locale }) {
             <li><Link href={`/${lang}/legal/terms`} className="hover:text-white transition">{t.terms}</Link></li>
             <li><Link href={`/${lang}/legal/privacy`} className="hover:text-white transition">{t.privacy}</Link></li>
             <li><Link href={`/${lang}/legal/arbitration`} className="hover:text-white transition">{t.arbitration}</Link></li>
+            <li><Link href={`/${lang}/legal/dmca`} className="hover:text-white transition">{t.dmca}</Link></li>
+            <li><Link href={`/${lang}/legal/disclaimer`} className="hover:text-white transition">{t.disclaimer}</Link></li>
           </ul>
         </div>
 
