@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { User, ShieldCheck, KeyRound, ExternalLink, Edit3, Check, Loader2, AlertCircle, Copy, Lock, ShieldAlert, Star, Calendar } from "lucide-react";
 import { dashboard } from "@/i18n/dictionaries/dashboard";
+import { getMemberSinceText } from "@/lib/time";
 
 interface ProfileTabProps {
   userData: {
@@ -14,6 +15,7 @@ interface ProfileTabProps {
     phone: string;
     twoFactorEnabled?: boolean;
     memberDays?: number;
+    createdAt?: Date | string | number;
     rating?: number;
     totalReviews?: number;
   };
@@ -56,7 +58,14 @@ export default function ProfileTab({ userData, setUserData, lang }: ProfileTabPr
   // Valores reales o fallback por defecto si es usuario nuevo
   const ratingReal = userData.rating ?? 0.0;
   const totalReviewsReal = userData.totalReviews ?? 0;
-  const daysMemberReal = userData.memberDays ?? 0;
+
+  // Cálculo de tiempo transcurrido (soporta createdAt exacto o memberDays como fallback)
+  const memberSinceText = userData.createdAt
+    ? getMemberSinceText(userData.createdAt, lang)
+    : getMemberSinceText(
+        new Date(Date.now() - (userData.memberDays ?? 0) * 24 * 60 * 60 * 1000),
+        lang
+      );
 
   useEffect(() => {
     setIs2FAEnabled(!!userData.twoFactorEnabled);
@@ -295,7 +304,7 @@ export default function ProfileTab({ userData, setUserData, lang }: ProfileTabPr
 
               <span className="text-gray-400 font-medium flex items-center gap-1 bg-gray-950 px-2 py-0.5 rounded-md border border-gray-800">
                 <Calendar className="w-3 h-3 text-emerald-400" />
-                Miembro hace {daysMemberReal} {daysMemberReal === 1 ? "día" : "días"}
+                {memberSinceText}
               </span>
             </div>
           </div>

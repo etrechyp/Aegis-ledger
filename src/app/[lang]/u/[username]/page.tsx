@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import clientPromise from "@/lib/db/mongoClient";
 import { Star, ShieldCheck, Calendar, MessageSquare, ShieldAlert } from "lucide-react";
 import CloseOrReturnButton from "@/components/ui/CloseOrReturnButton";
+import { getMemberSinceText } from "@/lib/time";
 
 interface PublicProfileProps {
   params: Promise<{
@@ -28,10 +29,8 @@ export default async function PublicProfilePage({ params }: PublicProfileProps) 
     notFound();
   }
 
-  // 2. Calcular días de registro reales
-  const createdAt = user.createdAt ? new Date(user.createdAt) : new Date();
-  const diffTime = Math.abs(Date.now() - createdAt.getTime());
-  const memberDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+  // 2. Calcular texto relativo (minutos/horas si <24h, días si >=24h)
+  const memberSinceText = getMemberSinceText(user.createdAt || new Date(), lang);
 
   // 3. Consultar Reseñas Reales de MongoDB
   const rawReviews = await db
@@ -72,10 +71,6 @@ export default async function PublicProfilePage({ params }: PublicProfileProps) 
     es: {
       closeTab: "Cerrar pestaña",
       verified: "Vendedor Verificado (KYC)",
-      memberFor: "Miembro hace",
-      days: "días",
-      day: "día",
-      rating: "Rating Promedio",
       reviewsTitle: "Reputación & Reseñas",
       noReviews: "Este usuario aún no tiene valoraciones de compradores.",
       protectionTitle: "Protección Aegis Escrow",
@@ -87,10 +82,6 @@ export default async function PublicProfilePage({ params }: PublicProfileProps) 
     en: {
       closeTab: "Close tab",
       verified: "Verified Seller (KYC)",
-      memberFor: "Member for",
-      days: "days",
-      day: "day",
-      rating: "Average Rating",
       reviewsTitle: "Reputation & Reviews",
       noReviews: "This user does not have any buyer reviews yet.",
       protectionTitle: "Aegis Escrow Protection",
@@ -132,7 +123,7 @@ export default async function PublicProfilePage({ params }: PublicProfileProps) 
 
               <p className="text-xs text-gray-400 flex items-center justify-center sm:justify-start gap-1">
                 <Calendar className="w-3.5 h-3.5 text-emerald-400" />
-                {t.memberFor} {memberDays} {memberDays === 1 ? t.day : t.days}
+                {memberSinceText}
               </p>
 
               {/* Badges de Reputación */}
