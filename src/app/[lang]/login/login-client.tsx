@@ -22,7 +22,7 @@ export default function LoginClient({ lang, t = {} }: { lang: Locale; t: any }) 
     setLoading(true);
 
     const formData = new FormData(e.currentTarget);
-    const email = formData.get("email") as string;
+    const email = (formData.get("email") as string || "").trim();
     const password = formData.get("password") as string;
 
     try {
@@ -33,7 +33,9 @@ export default function LoginClient({ lang, t = {} }: { lang: Locale; t: any }) 
       });
 
       if (result?.error) {
-        setError(t.invalidCredentialsError || "Credenciales inválidas o error de acceso");
+        const errorKey = result.error;
+        const translatedError = t[errorKey] || t.invalidCredentialsError || "Credenciales inválidas o error de acceso";
+        setError(translatedError);
       } else {
         router.push(`/${lang}/dashboard`);
         router.refresh();
@@ -110,7 +112,7 @@ export default function LoginClient({ lang, t = {} }: { lang: Locale; t: any }) 
                   </svg>
                 ) : (
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 123c1.274-4.057 5.064-7 9.542-7 4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a10.12 10.12 0 01-1.228-.696 10.12 10.12 0 012.036-2.828c1.274-4.057 5.064-7 9.542-7 4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
                 )}
@@ -126,21 +128,6 @@ export default function LoginClient({ lang, t = {} }: { lang: Locale; t: any }) 
             {loading ? (t.loadingLogin || "Ingresando...") : (t.login || "Iniciar Sesión")}
           </button>
         </form>
-
-        {/* 
-        <div className="relative flex py-1 items-center">
-          <div className="flex-grow border-t border-gray-800"></div>
-          <span className="flex-shrink mx-4 text-gray-500 text-xs">{t.or || "o"}</span>
-          <div className="flex-grow border-t border-gray-800"></div>
-        </div>
-
-        <button
-          onClick={() => signIn("google", { callbackUrl: `/${lang}/dashboard` })}
-          className="w-full py-2.5 px-4 bg-gray-950 hover:bg-gray-800 border border-gray-800 text-gray-200 rounded-xl font-medium text-sm transition flex items-center justify-center gap-2"
-        >
-          {t.googleButton || "Continuar con Google"}
-        </button> 
-        */}
 
         <p className="text-xs text-center text-gray-400 pt-2">
           {t.noAccount || "¿No tienes una cuenta?"}{" "}

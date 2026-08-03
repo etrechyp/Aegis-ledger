@@ -19,11 +19,40 @@ export default function RegisterClient({ lang, t = {} }: { lang: Locale; t: any 
     setError(null);
 
     const formData = new FormData(e.currentTarget);
-    const username = formData.get("username") as string;
-    const name = formData.get("name") as string;
-    const email = formData.get("email") as string;
+    const username = (formData.get("username") as string || "").trim();
+    const name = (formData.get("name") as string || "").trim();
+    const email = (formData.get("email") as string || "").trim();
     const password = formData.get("password") as string;
     const confirmPassword = formData.get("confirmPassword") as string;
+    const honeypot = formData.get("website") as string;
+
+    // Validaciones inmediatas en cliente traducidas
+    if (username.length < 3) {
+      setError(t.ERR_USERNAME_LENGTH || "El nombre de usuario debe tener entre 3 y 20 caracteres");
+      return;
+    }
+
+    if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+      setError(t.ERR_USERNAME_FORMAT || "El usuario solo puede contener letras, números y guiones bajos (_)");
+      return;
+    }
+
+    if (password.length < 8) {
+      setError(t.ERR_PASSWORD_LENGTH || "La contraseña debe tener al menos 8 caracteres");
+      return;
+    }
+
+    const passwordRequirements = [
+      /[A-Z]/.test(password),
+      /[a-z]/.test(password),
+      /[0-9]/.test(password),
+      /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password),
+    ];
+
+    if (!passwordRequirements.every(Boolean)) {
+      setError(t.ERR_PASSWORD_COMPLEXITY || "La contraseña no cumple con los requisitos de seguridad");
+      return;
+    }
 
     if (password !== confirmPassword) {
       setError(t.passwordsDoNotMatch || "Las contraseñas no coinciden");
@@ -36,13 +65,15 @@ export default function RegisterClient({ lang, t = {} }: { lang: Locale; t: any 
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, name, email, password }),
+        body: JSON.stringify({ username, name, email, password, honeypot }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error || t.unexpectedError || "Ocurrió un error");
+        const errorKey = data.errorCode;
+        const translatedError = errorKey && t[errorKey] ? t[errorKey] : (data.error || t.unexpectedError);
+        throw new Error(translatedError);
       }
 
       router.push(`/${lang}/login?registered=true`);
@@ -80,6 +111,8 @@ export default function RegisterClient({ lang, t = {} }: { lang: Locale; t: any 
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" />
+
           <div>
             <label className="block text-xs font-medium text-gray-300 mb-1">{t.usernameLabel || "Nombre de Usuario"}</label>
             <input
@@ -134,12 +167,15 @@ export default function RegisterClient({ lang, t = {} }: { lang: Locale; t: any 
                   </svg>
                 ) : (
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 123c1.274-4.057 5.064-7 9.542-7 4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a10.12 10.12 0 01-1.228-.696 10.12 10.12 0 012.036-2.828c1.274-4.057 5.064-7 9.542-7 4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
                 )}
               </button>
             </div>
+            <p className="text-[10px] text-gray-500 mt-1">
+              {t.passwordHint || "Mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número y 1 símbolo."}
+            </p>
           </div>
 
           <div>
@@ -163,7 +199,7 @@ export default function RegisterClient({ lang, t = {} }: { lang: Locale; t: any 
                   </svg>
                 ) : (
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 123c1.274-4.057 5.064-7 9.542-7 4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a10.12 10.12 0 01-1.228-.696 10.12 10.12 0 012.036-2.828c1.274-4.057 5.064-7 9.542-7 4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
                 )}

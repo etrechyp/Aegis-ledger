@@ -38,6 +38,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           throw new Error("Usuario no encontrado o método de registro incorrecto");
         }
 
+        // Bloqueo directo si el usuario se encuentra baneado
+        if (user.ban?.isBanned) {
+          throw new Error("Tu cuenta se encuentra suspendida.");
+        }
+
         const isValidPassword = await bcrypt.compare(
           credentials.password as string,
           user.password
@@ -53,6 +58,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: user.name,
           email: user.email,
           image: user.image,
+          role: user.role ?? "user",
+          isBanned: user.ban?.isBanned ?? false,
+          isKycVerified: user.kyc?.isVerified ?? false,
         };
       },
     }),
@@ -62,6 +70,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (token && session.user) {
         session.user.id = token.sub as string;
         (session.user as any).username = token.username;
+        (session.user as any).role = token.role;
+        (session.user as any).isBanned = token.isBanned;
+        (session.user as any).isKycVerified = token.isKycVerified;
       }
       return session;
     },
@@ -69,6 +80,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.sub = user.id;
         token.username = (user as any).username;
+        token.role = (user as any).role;
+        token.isBanned = (user as any).isBanned;
+        token.isKycVerified = (user as any).isKycVerified;
       }
       return token;
     },
