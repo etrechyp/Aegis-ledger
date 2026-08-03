@@ -2,10 +2,9 @@ import { ethers } from "ethers";
 import dbConnect from "@/lib/db";
 import { getOrCreateAccount, recordDoubleEntryTransaction } from "@/lib/ledger";
 
-// ABIs y contratos de USDT/USDC en BSC
 const ERC20_ABI = [
   "function transfer(address to, uint256 value) public returns (bool)",
-  "function balanceOf(address owner) view returns (uint256)"
+  "function decimals() public view returns (uint8)",
 ];
 
 interface WithdrawalParams {
@@ -13,7 +12,8 @@ interface WithdrawalParams {
   currency: "USDT" | "USDC";
   tokenContractAddress: string;
   toAddress: string;
-  amount: number;
+  amount: number;      // Monto total a descontar de la app (ej: $100)
+  feeAmount: number;   // Fee de comisión que cobra la app (ej: $2)
   privateKey: string;
   rpcUrl: string;
 }
@@ -24,51 +24,65 @@ export async function processWithdrawal({
   tokenContractAddress,
   toAddress,
   amount,
+  feeAmount = 0,
   privateKey,
   rpcUrl,
 }: WithdrawalParams) {
   await dbConnect();
 
-  // 1. Verificar saldo en el Ledger de doble entrada antes de tocar la blockchain
-  const userAccount = await getOrCreateAccount(currency, "USER_BALANCE", userId);
-  
-  if (userAccount.balance < amount) {
-    throw new Error("Fondos insuficientes en el ledger para procesar el retiro.");
+  const netAmountOnChain = amount - feeAmount;
+  if (netAmountOnChain <= 0) {
+    throw new Error("El monto a retirar debe ser mayor a la comisión cobrada.");
   }
 
-  const gatewayAccount = await getOrCreateAccount(currency, "BLOCKCHAIN_GATEWAY");
+  // Cuentas internas del Ledger
+  const userAccount = await getOrCreateAccount(currency, "USER_BALANCE", userId);
+  const treasuryAccount = await getOrCreateAccount(currency, "BLOCKCHAIN_GATEWAY");
+  const feeAccount = await getOrCreateAccount(currency, "FEE_REVENUE");
 
-  // 2. Conectar a la red BSC con la llave privada de la billetera caliente
+  if (userAccount.balance < amount) {
+    throw new Error("Fondos insuficientes en la cuenta del usuario.");
+  }
+
+  // 1. BLOQUEO PREVENTIVO (HOLD) EN EL LEDGER
+  // Descontamos preventivamente el saldo para evitar doble gasto simultáneo
+  const tempTxId = `WITHDRAWAL-PENDING-${Date.now()}-${userId}`;
+
+  await recordDoubleEntryTransaction({
+    transactionId: tempTxId,
+    type: "WITHDRAWAL",
+    currency,
+    amount,
+    fromAccountId: userAccount._id,
+    toAccountId: treasuryAccount._id,
+    description: `Bloqueo de saldo para retiro BEP20 a ${toAddress}`,
+  });
+
+  // 2. Transacción en la red BSC
   const provider = new ethers.JsonRpcProvider(rpcUrl);
   const wallet = new ethers.Wallet(privateKey, provider);
   const tokenContract = new ethers.Contract(tokenContractAddress, ERC20_ABI, wallet);
 
-  // Normalizar el monto a 18 decimales (estándar USDT/USDC en BEP20)
-  const parsedAmount = ethers.parseUnits(amount.toString(), 18);
-
   try {
-    console.log(`[Withdrawal] Enviando ${amount} ${currency} a ${toAddress}...`);
-    
-    // 3. Ejecutar la transferencia real en la red BEP20
-    const tx = await tokenContract.transfer(toAddress, parsedAmount);
-    console.log(`[Withdrawal] Transacción enviada. Hash: ${tx.hash}`);
+    const decimals = await tokenContract.decimals();
+    const parsedNetAmount = ethers.parseUnits(netAmountOnChain.toString(), decimals);
 
-    // Esperar a que la transacción sea minada
+    console.log(`[Withdrawal] Enviando ${netAmountOnChain} ${currency} a ${toAddress}...`);
+    const tx = await tokenContract.transfer(toAddress, parsedNetAmount);
     const receipt = await tx.wait();
-    console.log(`[Withdrawal] Transacción confirmada en el bloque ${receipt.blockNumber}`);
 
-    // 4. Impactar el Ledger de doble entrada (Débito al usuario, Crédito a la pasarela/salida)
-    const transactionId = `WITHDRAWAL-${receipt.hash}`;
-    
-    await recordDoubleEntryTransaction({
-      transactionId,
-      type: "WITHDRAWAL",
-      currency,
-      amount,
-      fromAccountId: userAccount._id,
-      toAccountId: gatewayAccount._id,
-      description: `Retiro BEP20 procesado hacia ${toAddress}`,
-    });
+    // 3. Registrar el Fee recabado en el Ledger si aplica
+    if (feeAmount > 0) {
+      await recordDoubleEntryTransaction({
+        transactionId: `FEE-${receipt.hash}`,
+        type: "FEE",
+        currency,
+        amount: feeAmount,
+        fromAccountId: treasuryAccount._id,
+        toAccountId: feeAccount._id,
+        description: `Comisión cobrada por retiro ${receipt.hash}`,
+      });
+    }
 
     return {
       success: true,
@@ -77,7 +91,19 @@ export async function processWithdrawal({
     };
 
   } catch (error: any) {
-    console.error("[Withdrawal] Error ejecutando la transacción on-chain:", error);
-    throw new Error(`Fallo en la red blockchain: ${error.message}`);
+    console.error("[Withdrawal] Falló transacción on-chain. Aplicando Rollback...", error);
+
+    // 4. ROLLBACK: Devolvemos los fondos al saldo del usuario si la red falló
+    await recordDoubleEntryTransaction({
+      transactionId: `ROLLBACK-${tempTxId}`,
+      type: "WITHDRAWAL",
+      currency,
+      amount,
+      fromAccountId: treasuryAccount._id,
+      toAccountId: userAccount._id,
+      description: `Reembolso automático por falla en red BSC al intentar retirar`,
+    });
+
+    throw new Error(`Fallo en la red BSC. Saldo restaurado: ${error.message}`);
   }
 }
