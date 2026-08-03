@@ -1,31 +1,54 @@
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import User from "@/models/User";
+import Review from "@/models/Review"; // Asumiendo que tienes modelo de reseñas o lo simulamos de DB
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const userId = searchParams.get("userId");
-
-    if (!userId) {
-      return NextResponse.json({ success: false, error: "userId requerido" }, { status: 400 });
-    }
+    const username = searchParams.get("username");
 
     await dbConnect();
-    const user = await User.findById(userId).select("name email phone depositAddress");
+
+    let user;
+    if (userId) {
+      user = await User.findById(userId).lean();
+    } else if (username) {
+      user = await User.findOne({ username: username.toLowerCase() }).lean();
+    }
 
     if (!user) {
       return NextResponse.json({ success: false, error: "Usuario no encontrado" }, { status: 404 });
     }
 
+    // Calcular días desde el registro
+    const createdAt = user.createdAt ? new Date(user.createdAt) : new Date();
+    const diffTime = Math.abs(Date.now() - createdAt.getTime());
+    const memberDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+    // Obtener estadísticas reales de reseñas desde MongoDB
+    const reviews = await Review?.find({ sellerId: user._id }).sort({ createdAt: -1 }).lean() || [];
+    
+    const totalReviews = reviews.length;
+    const averageRating = totalReviews > 0
+      ? (reviews.reduce((acc: number, r: any) => acc + r.rating, 0) / totalReviews).toFixed(1)
+      : "0.0";
+
     return NextResponse.json({
       success: true,
       user: {
-        id: user._id.toString(),
-        name: user.name || "Usuario Demo",
+        id: user._id,
+        name: user.name,
         email: user.email,
+        username: user.username,
         phone: user.phone || "Sin registrar",
-        depositAddress: user.depositAddress || "Sin dirección asignada",
+        twoFactorEnabled: !!user.twoFactorEnabled,
+        createdAt: user.createdAt,
+        memberDays,
+        rating: Number(averageRating),
+        totalReviews,
+        reviews,
       },
     });
   } catch (error: any) {

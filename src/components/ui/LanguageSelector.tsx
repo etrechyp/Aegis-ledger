@@ -21,6 +21,9 @@ export default function LanguageSelector({ currentLang }: Props) {
   const pathname = usePathname();
   const router = useRouter();
 
+  // Extraer siempre el idioma directo del primer segmento de la URL actual
+  const activeLangFromUrl = (pathname.split("/")[1] as Locale) || currentLang || "es";
+
   const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newLang = e.target.value as Locale;
 
@@ -38,7 +41,7 @@ export default function LanguageSelector({ currentLang }: Props) {
   return (
     <div className="relative inline-flex items-center">
       <select
-        value={currentLang}
+        value={activeLangFromUrl}
         onChange={handleLanguageChange}
         className="bg-gray-900 border border-gray-800 text-gray-200 text-xs font-semibold rounded-lg px-2.5 py-1.5 outline-none focus:border-emerald-500 transition cursor-pointer appearance-none pr-6 text-center"
       >
