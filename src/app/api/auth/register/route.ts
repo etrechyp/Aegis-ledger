@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import clientPromise from "@/lib/db/mongoClient";
+import dbConnect from "@/lib/db";
+import User from "@/models/User";
 import bcrypt from "bcryptjs";
 import { deriveUserDepositAddress } from "@/lib/crypto";
 
 const RESERVED_USERNAMES = [
-  "admin", "god", "support", "root", "system", "moderator", 
+  "admin", "god", "support", "root", "system", "moderator",
   "api", "null", "undefined", "aegis", "lootia", "help", "official"
 ];
 
@@ -69,10 +70,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ errorCode: "ERR_PASSWORD_SEQUENTIAL" }, { status: 400 });
     }
 
-    const client = await clientPromise;
-    const db = client.db();
+    await dbConnect();
 
-    const existingUser = await db.collection("users").findOne({
+    const existingUser = await User.findOne({
       $or: [{ email: cleanEmail }, { username: cleanUsername }],
     });
 
@@ -86,7 +86,7 @@ export async function POST(request: Request) {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const userCount = await db.collection("users").countDocuments();
+    const userCount = await User.countDocuments();
     const depositIndex = userCount;
 
     const xpub = process.env.MASTER_XPUB || "";
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const result = await db.collection("users").insertOne({
+    const newDbUser = await User.create({
       username: cleanUsername,
       name: cleanName,
       email: cleanEmail,
@@ -111,14 +111,10 @@ export async function POST(request: Request) {
       twoFactorEnabled: false,
       depositIndex,
       depositAddress,
-      emailVerified: null,
-      image: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
     });
 
     return NextResponse.json(
-      { message: "Usuario creado exitosamente", userId: result.insertedId, depositAddress },
+      { message: "Usuario creado exitosamente", userId: newDbUser._id, depositAddress },
       { status: 201 }
     );
   } catch (error: any) {

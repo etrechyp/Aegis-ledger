@@ -1,106 +1,186 @@
 import mongoose from "mongoose";
-import { LedgerAccount, JournalEntry, AccountType } from "@/models/Ledger";
+import Big from "big.js";
+import { LedgerAccount, JournalEntry } from "@/models/Ledger";
 
-/**
- * Obtiene o crea la cuenta contable interna para un usuario o para el sistema.
- */
+export function toDecimal128(val: string | number | Big): mongoose.Types.Decimal128 {
+  const b = new Big(val);
+  return mongoose.Types.Decimal128.fromString(b.toFixed(2));
+}
+
+export function parseDecimal128(val: mongoose.Types.Decimal128 | string): Big {
+  return new Big(val.toString());
+}
+
+function extractObjectId(id: any): mongoose.Types.ObjectId {
+  if (!id) throw new Error("ID no proporcionado");
+  if (id instanceof mongoose.Types.ObjectId) return id;
+  if (typeof id === "object" && id._id) return extractObjectId(id._id);
+  if (typeof id === "string") return new mongoose.Types.ObjectId(id);
+  return new mongoose.Types.ObjectId(String(id));
+}
+
 export async function getOrCreateAccount(
-  currency: "USDT" | "USDC",
-  accountType: AccountType,
-  userId?: string
+  currency: string,
+  accountType: string,
+  userId?: string | mongoose.Types.ObjectId,
+  session?: mongoose.ClientSession
 ) {
-  let query: any = { currency, accountType };
-  if (userId) {
-    query.userId = new mongoose.Types.ObjectId(userId);
-  } else {
-    query.userId = { $exists: false };
+  const normalizedUserId = userId ? extractObjectId(userId) : undefined;
+
+  const query: any = { currency, accountType };
+  if (normalizedUserId) {
+    query.userId = normalizedUserId;
   }
+
+  const isSystemAccount =
+    accountType.includes("GATEWAY") ||
+    accountType.includes("SYSTEM") ||
+    accountType.includes("HOT_WALLET");
+  const initialBalance = isSystemAccount ? "1000000000.00" : "0.00";
 
   let account = await LedgerAccount.findOne(query);
   if (!account) {
-    account = await LedgerAccount.create({
-      userId: userId ? new mongoose.Types.ObjectId(userId) : undefined,
-      accountType,
-      currency,
-      balance: 0,
-    });
+    try {
+      account = await LedgerAccount.create([{
+        currency,
+        accountType,
+        userId: normalizedUserId,
+        balance: toDecimal128(initialBalance),
+      }], session ? { session } : {});
+      account = Array.isArray(account) ? account[0] : account;
+    } catch (e: any) {
+      // Si hubo condición de carrera por concurrencia, lo buscamos de nuevo
+      account = await LedgerAccount.findOne(query);
+    }
   }
+
   return account;
 }
 
-/**
- * Ejecuta una transacción contable de doble entrada segura (ACID)
- */
-export async function recordDoubleEntryTransaction({
-  transactionId,
-  type,
-  currency,
-  amount,
-  fromAccountId,
-  toAccountId,
-  description,
-}: {
+export interface DoubleEntryParams {
   transactionId: string;
-  type: "DEPOSIT" | "ESCROW_TRADE" | "WITHDRAWAL" | "FEE";
-  currency: "USDT" | "USDC";
-  amount: number;
-  fromAccountId: mongoose.Types.ObjectId;
-  toAccountId: mongoose.Types.ObjectId;
-  description: string;
-}) {
-  const session = await mongoose.startSession();
-  session.startTransaction();
+  type: string;
+  currency: string;
+  amount: string;
+  fromAccountId: any;
+  toAccountId: any;
+  description?: string;
+}
 
-  try {
-    // 1. Verificar cuentas de origen y destino
-    const sourceAccount = await LedgerAccount.findById(fromAccountId).session(session);
-    const destAccount = await LedgerAccount.findById(toAccountId).session(session);
+export async function recordDoubleEntryTransaction(params: DoubleEntryParams) {
+  const maxRetries = 10;
+  let attempt = 0;
 
-    if (!sourceAccount || !destAccount) {
-      throw new Error("Cuentas contables no encontradas en el ledger.");
+  const fromId = extractObjectId(params.fromAccountId);
+  const toId = extractObjectId(params.toAccountId);
+
+  while (attempt < maxRetries) {
+    attempt++;
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+      const amount = new Big(params.amount);
+      if (amount.lte(0)) {
+        throw new Error("El monto debe ser mayor a cero");
+      }
+
+      // Comprobar idempotencia dentro de la sesión
+      const existingEntry = await JournalEntry.findOne({
+        transactionId: params.transactionId,
+      }).session(session);
+
+      if (existingEntry) {
+        throw new Error(`Transacción duplicada: ${params.transactionId}`);
+      }
+
+      // Cargar cuentas dentro de la transacción con reintentos para lidiar con la latencia de Atlas
+      let fromAccount = await LedgerAccount.findById(fromId).session(session);
+      let toAccount = await LedgerAccount.findById(toId).session(session);
+
+      if (!fromAccount || !toAccount) {
+        await new Promise((res) => setTimeout(res, 100));
+        fromAccount = await LedgerAccount.findById(fromId).session(session);
+        toAccount = await LedgerAccount.findById(toId).session(session);
+      }
+
+      if (!fromAccount || !toAccount) {
+        throw new Error("Una o ambas cuentas no existen");
+      }
+
+      // Validar moneda
+      if (fromAccount.currency !== params.currency || toAccount.currency !== params.currency) {
+        throw new Error("Las cuentas no corresponden a la moneda de la transacción");
+      }
+
+      // Validar saldo suficiente
+      const fromType = (fromAccount.accountType || "").toString();
+      const isSystemFrom =
+        fromType.includes("GATEWAY") ||
+        fromType.includes("SYSTEM") ||
+        fromType.includes("HOT_WALLET");
+      const currentFromBalance = parseDecimal128(fromAccount.balance);
+
+      if (!isSystemFrom && currentFromBalance.lt(amount)) {
+        throw new Error("Saldo insuficiente");
+      }
+
+      // Actualizar saldos atómicamente
+      const newFromBalance = currentFromBalance.minus(amount);
+      const currentToBalance = parseDecimal128(toAccount.balance);
+      const newToBalance = currentToBalance.plus(amount);
+
+      await LedgerAccount.updateOne(
+        { _id: fromAccount._id },
+        { $set: { balance: toDecimal128(newFromBalance) } },
+        { session }
+      );
+
+      await LedgerAccount.updateOne(
+        { _id: toAccount._id },
+        { $set: { balance: toDecimal128(newToBalance) } },
+        { session }
+      );
+
+      // Crear entrada de diario
+      const entry = new JournalEntry({
+        transactionId: params.transactionId,
+        type: params.type,
+        currency: params.currency,
+        amount: toDecimal128(amount),
+        fromAccountId: fromAccount._id,
+        toAccountId: toAccount._id,
+        description: params.description,
+      });
+
+      await entry.save({ session });
+
+      await session.commitTransaction();
+      session.endSession();
+      return entry;
+    } catch (error: any) {
+      try {
+        if (session.inTransaction()) {
+          await session.abortTransaction();
+        }
+      } catch (_) {
+        // Ignorar errores al abortar
+      } finally {
+        session.endSession();
+      }
+
+      const isTransient =
+        error?.code === 112 ||
+        error?.message?.includes("Write conflict") ||
+        error?.errorLabels?.includes("TransientTransactionError");
+
+      if (isTransient && attempt < maxRetries) {
+        const delay = Math.floor(Math.random() * 30) + 20;
+        await new Promise((res) => setTimeout(res, delay));
+        continue;
+      }
+
+      throw error;
     }
-
-    if (sourceAccount.currency !== currency || destAccount.currency !== currency) {
-      throw new Error("La moneda de las cuentas no coincide con la transacción.");
-    }
-
-    // Si la cuenta no es pasarela/sistema, validar que tenga fondos suficientes
-    if (sourceAccount.accountType === "USER_BALANCE" && sourceAccount.balance < amount) {
-      throw new Error("Fondos insuficientes en el balance del usuario.");
-    }
-
-    // 2. Actualizar saldos
-    sourceAccount.balance -= amount;
-    sourceAccount.updatedAt = new Date();
-    await sourceAccount.save({ session });
-
-    destAccount.balance += amount;
-    destAccount.updatedAt = new Date();
-    await destAccount.save({ session });
-
-    // 3. Registrar el asiento contable inmutable (Journal Entry)
-    await JournalEntry.create(
-      [
-        {
-          transactionId,
-          type,
-          description,
-          entries: [
-            { accountId: sourceAccount._id, debit: amount, credit: 0 },
-            { accountId: destAccount._id, debit: 0, credit: amount },
-          ],
-        },
-      ],
-      { session }
-    );
-
-    await session.commitTransaction();
-    session.endSession();
-    return { success: true };
-  } catch (error) {
-    await session.abortTransaction();
-    session.endSession();
-    console.error("Error en Ledger de doble entrada:", error);
-    throw error;
   }
 }

@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import { LedgerAccount } from "@/models/Ledger";
+import { parseDecimal128 } from "@/lib/ledger";
 
 export async function GET(req: Request) {
   try {
     await dbConnect();
-    
-    // Extraer el userId (por simplicidad lo leemos de los headers o query params por ahora)
+
     const url = new URL(req.url);
     const userId = url.searchParams.get("userId");
 
@@ -14,7 +14,6 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "UserId no proporcionado" }, { status: 400 });
     }
 
-    // Buscar todas las cuentas de tipo USER_BALANCE para este usuario
     const accounts = await LedgerAccount.find({
       userId,
       accountType: "USER_BALANCE",
@@ -22,7 +21,8 @@ export async function GET(req: Request) {
 
     const balances = accounts.map((acc) => ({
       currency: acc.currency,
-      balance: acc.balance,
+      balance: parseDecimal128(acc.balance).toFixed(2),
+      rawBalance: acc.balance.toString(),
       updatedAt: acc.updatedAt,
     }));
 

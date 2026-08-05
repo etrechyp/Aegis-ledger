@@ -1,6 +1,6 @@
 import { ethers } from "ethers";
 import dbConnect from "@/lib/db";
-import { getOrCreateAccount, recordDoubleEntryTransaction } from "@/lib/ledger";
+import { getOrCreateAccount, recordDoubleEntryTransaction, parseDecimal128 } from "@/lib/ledger";
 
 const ERC20_ABI = [
   "function transfer(address to, uint256 value) public returns (bool)",
@@ -40,19 +40,19 @@ export async function processWithdrawal({
   const treasuryAccount = await getOrCreateAccount(currency, "BLOCKCHAIN_GATEWAY");
   const feeAccount = await getOrCreateAccount(currency, "FEE_REVENUE");
 
-  if (userAccount.balance < amount) {
+  // Validación corregida con Big.js mediante parseDecimal128
+  if (parseDecimal128(userAccount.balance).lt(amount)) {
     throw new Error("Fondos insuficientes en la cuenta del usuario.");
   }
 
   // 1. BLOQUEO PREVENTIVO (HOLD) EN EL LEDGER
-  // Descontamos preventivamente el saldo para evitar doble gasto simultáneo
   const tempTxId = `WITHDRAWAL-PENDING-${Date.now()}-${userId}`;
 
   await recordDoubleEntryTransaction({
     transactionId: tempTxId,
     type: "WITHDRAWAL",
     currency,
-    amount,
+    amount: amount.toString(),
     fromAccountId: userAccount._id,
     toAccountId: treasuryAccount._id,
     description: `Bloqueo de saldo para retiro BEP20 a ${toAddress}`,
@@ -77,7 +77,7 @@ export async function processWithdrawal({
         transactionId: `FEE-${receipt.hash}`,
         type: "FEE",
         currency,
-        amount: feeAmount,
+        amount: feeAmount.toString(),
         fromAccountId: treasuryAccount._id,
         toAccountId: feeAccount._id,
         description: `Comisión cobrada por retiro ${receipt.hash}`,
@@ -98,7 +98,7 @@ export async function processWithdrawal({
       transactionId: `ROLLBACK-${tempTxId}`,
       type: "WITHDRAWAL",
       currency,
-      amount,
+      amount: amount.toString(),
       fromAccountId: treasuryAccount._id,
       toAccountId: userAccount._id,
       description: `Reembolso automático por falla en red BSC al intentar retirar`,
