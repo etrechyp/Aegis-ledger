@@ -38,19 +38,26 @@ export async function getOrCreateAccount(
     accountType.includes("HOT_WALLET");
   const initialBalance = isSystemAccount ? "1000000000.00" : "0.00";
 
-  let account = await LedgerAccount.findOne(query);
+  let account = await LedgerAccount.findOne(query).session(session || null);
   if (!account) {
     try {
-      account = await LedgerAccount.create([{
-        currency,
-        accountType,
-        userId: normalizedUserId,
-        balance: toDecimal128(initialBalance),
-      }], session ? { session } : {});
-      account = Array.isArray(account) ? account[0] : account;
+      const docs = await LedgerAccount.create(
+        [
+          {
+            currency,
+            accountType,
+            userId: normalizedUserId,
+            balance: toDecimal128(initialBalance),
+          },
+        ],
+        session ? { session } : {}
+      );
+      account = docs[0];
     } catch (e: any) {
-      // Si hubo condición de carrera por concurrencia, lo buscamos de nuevo
-      account = await LedgerAccount.findOne(query);
+      account = await LedgerAccount.findOne(query).session(session || null);
+      if (!account) {
+        account = await LedgerAccount.findOne(query);
+      }
     }
   }
 
@@ -94,14 +101,18 @@ export async function recordDoubleEntryTransaction(params: DoubleEntryParams) {
         throw new Error(`Transacción duplicada: ${params.transactionId}`);
       }
 
-      // Cargar cuentas dentro de la transacción con reintentos para lidiar con la latencia de Atlas
-      let fromAccount = await LedgerAccount.findById(fromId).session(session);
-      let toAccount = await LedgerAccount.findById(toId).session(session);
+      // Cargar cuentas fuera de la sesión primero para garantizar visibilidad en Atlas
+      let fromAccount = await LedgerAccount.findById(fromId);
+      let toAccount = await LedgerAccount.findById(toId);
 
       if (!fromAccount || !toAccount) {
-        await new Promise((res) => setTimeout(res, 100));
-        fromAccount = await LedgerAccount.findById(fromId).session(session);
-        toAccount = await LedgerAccount.findById(toId).session(session);
+        let netRetries = 0;
+        while ((!fromAccount || !toAccount) && netRetries < 5) {
+          await new Promise((res) => setTimeout(res, 200));
+          fromAccount = fromAccount || (await LedgerAccount.findById(fromId));
+          toAccount = toAccount || (await LedgerAccount.findById(toId));
+          netRetries++;
+        }
       }
 
       if (!fromAccount || !toAccount) {
@@ -125,7 +136,7 @@ export async function recordDoubleEntryTransaction(params: DoubleEntryParams) {
         throw new Error("Saldo insuficiente");
       }
 
-      // Actualizar saldos atómicamente
+      // Actualizar saldos atómicamente dentro de la transacción
       const newFromBalance = currentFromBalance.minus(amount);
       const currentToBalance = parseDecimal128(toAccount.balance);
       const newToBalance = currentToBalance.plus(amount);

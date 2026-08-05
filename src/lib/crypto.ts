@@ -6,10 +6,9 @@ import { ethers } from "ethers";
 export function deriveUserDepositAddress(xpub: string, index: number): string {
   try {
     const hdNode = ethers.HDNodeWallet.fromExtendedKey(xpub);
-    const derivedNode = hdNode.deriveChild(0).deriveChild(index);
+    const derivedNode = hdNode.deriveChild(index);
     return derivedNode.address;
   } catch (error) {
-    console.error("Error derivando dirección xPub:", error);
     throw new Error("No se pudo generar la dirección de depósito.");
   }
 }
