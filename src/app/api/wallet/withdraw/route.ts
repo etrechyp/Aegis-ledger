@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import { processWithdrawal } from "@/lib/withdrawal";
 import FeeConfig from "@/models/FeeConfig";
+import { checkIfSystemPaused } from "@/lib/checkEmergency";
 
 const BSC_TOKENS: Record<string, string> = {
   USDT: process.env.NEXT_PUBLIC_USDT_CONTRACT_ADDRESS || "0x55d398326f99059fF775485246999027B3197955",
@@ -11,6 +12,19 @@ const BSC_TOKENS: Record<string, string> = {
 export async function POST(req: Request) {
   try {
     await dbConnect();
+
+    // 1. Validar si el Switch de Emergencia está activo
+    const emergency = await checkIfSystemPaused();
+    if (emergency.isPaused) {
+      return NextResponse.json(
+        { 
+          success: false, 
+          error: `[SISTEMA PAUSADO POR EMERGENCIA] ${emergency.reason}` 
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const { userId, currency, toAddress, amount } = body;
 

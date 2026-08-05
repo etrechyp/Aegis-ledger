@@ -7,7 +7,6 @@ import {
   BarChart3,
   LineChart,
   Landmark,
-  AlertTriangle,
   ScrollText,
   ArrowUpRight,
   LifeBuoy,
@@ -15,6 +14,7 @@ import {
 import { TabType } from "./DashboardNav";
 import StaffMgmtTab from "@/components/dashboard/StaffMgmtTab";
 import FeesConfigTab from "@/components/dashboard/FeesConfigTab";
+import EmergencyBreakerTab from "@/components/dashboard/EmergencyBreakerTab";
 
 interface AdminPanelSectionsProps {
   activeTab: TabType;
@@ -111,10 +111,7 @@ export default function AdminPanelSections({
             </div>
           )}
 
-          {/* Componente Integrado de Gestión de Staff */}
-          {activeTab === "staff_mgmt" && (
-            <StaffMgmtTab userRole={userRole} />
-          )}
+          {activeTab === "staff_mgmt" && <StaffMgmtTab userRole={userRole} />}
 
           {activeTab === "vaults_monitoring" && (
             <div className="bg-gray-900/60 border border-cyan-900/50 p-6 rounded-2xl text-xs space-y-2 backdrop-blur">
@@ -143,21 +140,10 @@ export default function AdminPanelSections({
       {/* SECCIONES EXCLUSIVAS NIVEL FOUNDER */}
       {userRole === "founder" && (
         <>
-          {/* Componente Integrado de Configuración de Tarifas */}
-          {activeTab === "fees_config" && (
-            <FeesConfigTab />
-          )}
+          {activeTab === "fees_config" && <FeesConfigTab />}
 
-          {activeTab === "emergency_breaker" && (
-            <div className="bg-red-950/30 border border-red-900/60 p-6 rounded-2xl text-xs space-y-2 backdrop-blur">
-              <h3 className="text-sm font-bold text-red-400 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-red-500" /> Switch de Emergencia / Circuit Breaker
-              </h3>
-              <p className="text-gray-400">
-                Pausado global inmediato de retiros, ingesta de depósitos o creación de tratos Escrow en caso de incidentes técnicos.
-              </p>
-            </div>
-          )}
+          {/* Componente Integrado de Switch de Emergencia */}
+          {activeTab === "emergency_breaker" && <EmergencyBreakerTab />}
         </>
       )}
     </>
