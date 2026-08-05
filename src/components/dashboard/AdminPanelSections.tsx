@@ -4,9 +4,7 @@ import {
   Scale,
   ShieldCheck,
   Ban,
-  Sliders,
   BarChart3,
-  Users,
   LineChart,
   Landmark,
   AlertTriangle,
@@ -15,6 +13,8 @@ import {
   LifeBuoy,
 } from "lucide-react";
 import { TabType } from "./DashboardNav";
+import StaffMgmtTab from "@/components/dashboard/StaffMgmtTab";
+import FeesConfigTab from "@/components/dashboard/FeesConfigTab";
 
 interface AdminPanelSectionsProps {
   activeTab: TabType;
@@ -111,15 +111,9 @@ export default function AdminPanelSections({
             </div>
           )}
 
+          {/* Componente Integrado de Gestión de Staff */}
           {activeTab === "staff_mgmt" && (
-            <div className="bg-gray-900/60 border border-cyan-900/50 p-6 rounded-2xl text-xs space-y-2 backdrop-blur">
-              <h3 className="text-sm font-bold text-cyan-400 flex items-center gap-2">
-                <Users className="w-4 h-4" /> Administración de Personal & Jerarquías
-              </h3>
-              <p className="text-gray-400">
-                Asignación de roles de Staff (Admin, Moderador) y consulta de permisos del equipo.
-              </p>
-            </div>
+            <StaffMgmtTab userRole={userRole} />
           )}
 
           {activeTab === "vaults_monitoring" && (
@@ -149,15 +143,9 @@ export default function AdminPanelSections({
       {/* SECCIONES EXCLUSIVAS NIVEL FOUNDER */}
       {userRole === "founder" && (
         <>
+          {/* Componente Integrado de Configuración de Tarifas */}
           {activeTab === "fees_config" && (
-            <div className="bg-gray-900/60 border border-purple-900/50 p-6 rounded-2xl text-xs space-y-2 backdrop-blur">
-              <h3 className="text-sm font-bold text-purple-400 flex items-center gap-2">
-                <Sliders className="w-4 h-4" /> Ajustes de Fees del Protocolo (FOUNDER)
-              </h3>
-              <p className="text-gray-400">
-                Configuración de comisiones P2P para Currencies, Items, Cuentas, Gift Cards y fees de salida.
-              </p>
-            </div>
+            <FeesConfigTab />
           )}
 
           {activeTab === "emergency_breaker" && (

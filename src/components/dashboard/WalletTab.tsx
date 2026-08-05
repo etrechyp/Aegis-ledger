@@ -37,19 +37,23 @@ export default function WalletTab({
       <WalletSummary totalBalance={totalBalance} />
 
       {/* Tabs Depósito / Retiro */}
-      <div className="flex bg-zinc-900 p-1.5 rounded-2xl border border-zinc-800 gap-2">
+      <div className="flex bg-gray-900/80 border border-gray-800 p-1.5 rounded-2xl backdrop-blur shadow-2xl gap-2">
         <button
           onClick={() => setSubTab("deposit")}
-          className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition ${
-            subTab === "deposit" ? "bg-green-600 text-white shadow" : "text-zinc-400 hover:text-white"
+          className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            subTab === "deposit"
+              ? "bg-emerald-500 text-gray-950 font-bold shadow-lg shadow-emerald-500/20"
+              : "text-gray-400 hover:text-white hover:bg-gray-800/60"
           }`}
         >
           📥 Depósitos (BEP20)
         </button>
         <button
           onClick={() => setSubTab("withdraw")}
-          className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition ${
-            subTab === "withdraw" ? "bg-green-600 text-white shadow" : "text-zinc-400 hover:text-white"
+          className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            subTab === "withdraw"
+              ? "bg-emerald-500 text-gray-950 font-bold shadow-lg shadow-emerald-500/20"
+              : "text-gray-400 hover:text-white hover:bg-gray-800/60"
           }`}
         >
           📤 Retiros On-Chain
