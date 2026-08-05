@@ -1,6 +1,6 @@
 import mongoose, { Schema, Document, models, model, Types } from "mongoose";
 
-export type UserRole = "god" | "admin" | "user";
+export type UserRole = "founder" | "co-founder" | "admin" | "user";
 export type KycStatus = "none" | "pending" | "approved" | "rejected";
 
 export interface IBanInfo {
@@ -27,17 +27,17 @@ export interface IUser extends Document {
   role: UserRole;
   depositIndex: number;
   depositAddress: string;
-  
+
   // Seguridad y Verificación
   kyc: IKycInfo;
   ban: IBanInfo;
   twoFactorEnabled: boolean;
   twoFactorSecret?: string;
-  
+
   // Auditoría
   lastLoginAt?: Date;
   lastLoginIp?: string;
-  
+
   createdAt: Date;
   updatedAt: Date;
 }
@@ -51,7 +51,7 @@ const UserSchema = new Schema<IUser>(
     phone: { type: String, default: "" },
     role: {
       type: String,
-      enum: ["god", "admin", "user"],
+      enum: ["founder", "co-founder", "admin", "user"],
       default: "user",
       required: true,
     },
@@ -88,10 +88,10 @@ const UserSchema = new Schema<IUser>(
   { timestamps: true }
 );
 
-// ÍNDICE ÚNICO PARCIAL: Garantiza a nivel DB que solo exista 1 usuario con rol "god"
+// ÍNDICE ÚNICO PARCIAL: Garantiza a nivel DB que solo exista 1 usuario con rol "founder"
 UserSchema.index(
   { role: 1 },
-  { unique: true, partialFilterExpression: { role: "god" } }
+  { unique: true, partialFilterExpression: { role: "founder" } }
 );
 
 export default models.User || model<IUser>("User", UserSchema);

@@ -51,7 +51,6 @@ export default function DashboardClient({ lang, dict }: DashboardClientProps) {
           const user = userDataRes.user;
           setUserData(user);
 
-          // Fallbacks para capturar la dirección asignada de forma defensiva
           const addr =
             user.depositAddress ||
             user.walletAddress ||
@@ -85,8 +84,8 @@ export default function DashboardClient({ lang, dict }: DashboardClientProps) {
   const depositsHistory = transactions.filter((tx) => tx.type === "DEPOSIT");
   const withdrawalsHistory = transactions.filter((tx) => tx.type === "WITHDRAWAL");
 
-  const isStaff = userRole === "admin" || userRole === "god";
-  const isGod = userRole === "god";
+  const isStaff = userRole === "admin" || userRole === "co-founder" || userRole === "founder";
+  const isSuperAdmin = userRole === "co-founder" || userRole === "founder";
 
   const handleSelectTab = (id: TabType) => {
     setActiveTab(id);
@@ -113,7 +112,8 @@ export default function DashboardClient({ lang, dict }: DashboardClientProps) {
           mobileMenuOpen={mobileMenuOpen}
           setMobileMenuOpen={setMobileMenuOpen}
           isStaff={isStaff}
-          isGod={isGod}
+          isSuperAdmin={isSuperAdmin}
+          userRole={userRole}
           dict={dict}
         />
 
@@ -166,8 +166,13 @@ export default function DashboardClient({ lang, dict }: DashboardClientProps) {
           </div>
         )}
 
-        {/* Componentes Administrativos (Moderación y God) */}
-        <AdminPanelSections activeTab={activeTab} isStaff={isStaff} isGod={isGod} />
+        {/* Componentes Administrativos */}
+        <AdminPanelSections
+          activeTab={activeTab}
+          isStaff={isStaff}
+          isSuperAdmin={isSuperAdmin}
+          userRole={userRole}
+        />
       </div>
     </main>
   );
