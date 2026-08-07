@@ -91,11 +91,11 @@ export default function DashboardNav({
     { id: "global_stats", label: "Finanzas Globales", icon: BarChart3 },
     { id: "analytics", label: "Analíticas", icon: LineChart },
     { id: "staff_mgmt", label: "Gestión de Staff", icon: Users },
-    { id: "vaults_monitoring", label: "Custodia & Vaults", icon: Landmark },
     { id: "system_audit", label: "Auditoría Interna", icon: ScrollText },
   ];
 
   const founderOnlyNav = [
+    { id: "vaults_monitoring", label: "Custodia & Vaults", icon: Landmark },
     { id: "fees_config", label: "Tarifas / Fees", icon: Sliders },
     { id: "emergency_breaker", label: "Switch de Emergencia", icon: AlertTriangle },
   ];

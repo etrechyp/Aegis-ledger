@@ -6,7 +6,6 @@ import {
   Ban,
   BarChart3,
   LineChart,
-  Landmark,
   ScrollText,
   ArrowUpRight,
   LifeBuoy,
@@ -15,6 +14,7 @@ import { TabType } from "./DashboardNav";
 import StaffMgmtTab from "@/components/dashboard/StaffMgmtTab";
 import FeesConfigTab from "@/components/dashboard/FeesConfigTab";
 import EmergencyBreakerTab from "@/components/dashboard/EmergencyBreakerTab";
+import VaultsMonitoringTab from "@/components/dashboard/VaultsMonitoringTab";
 
 interface AdminPanelSectionsProps {
   activeTab: TabType;
@@ -113,17 +113,6 @@ export default function AdminPanelSections({
 
           {activeTab === "staff_mgmt" && <StaffMgmtTab userRole={userRole} />}
 
-          {activeTab === "vaults_monitoring" && (
-            <div className="bg-gray-900/60 border border-cyan-900/50 p-6 rounded-2xl text-xs space-y-2 backdrop-blur">
-              <h3 className="text-sm font-bold text-cyan-400 flex items-center gap-2">
-                <Landmark className="w-4 h-4" /> Monitoreo de Vaults & Hot/Cold Wallets
-              </h3>
-              <p className="text-gray-400">
-                Supervisión de balances acumulados en direcciones de depósito y comisiones de red gastadas.
-              </p>
-            </div>
-          )}
-
           {activeTab === "system_audit" && (
             <div className="bg-gray-900/60 border border-cyan-900/50 p-6 rounded-2xl text-xs space-y-2 backdrop-blur">
               <h3 className="text-sm font-bold text-cyan-400 flex items-center gap-2">
@@ -140,9 +129,8 @@ export default function AdminPanelSections({
       {/* SECCIONES EXCLUSIVAS NIVEL FOUNDER */}
       {userRole === "founder" && (
         <>
+          {activeTab === "vaults_monitoring" && <VaultsMonitoringTab />}
           {activeTab === "fees_config" && <FeesConfigTab />}
-
-          {/* Componente Integrado de Switch de Emergencia */}
           {activeTab === "emergency_breaker" && <EmergencyBreakerTab />}
         </>
       )}
