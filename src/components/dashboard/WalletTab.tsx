@@ -52,7 +52,7 @@ export default function WalletTab({
               : "text-gray-400 hover:text-white hover:bg-gray-800/60"
           }`}
         >
-          📥 Depósitos (BEP20)
+          📥 Depósitos
         </button>
         <button
           onClick={() => setSubTab("withdraw")}
