@@ -27,6 +27,7 @@ export default function DashboardClient({ lang, dict }: DashboardClientProps) {
 
   const [balances, setBalances] = useState<any[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [userData, setUserData] = useState({
     name: dict.loading || "Cargando...",
     email: dict.loading || "Cargando...",
@@ -43,6 +44,7 @@ export default function DashboardClient({ lang, dict }: DashboardClientProps) {
 
   const fetchData = async () => {
     if (!userId) return;
+    setIsLoading(true);
     try {
       const resUser = await fetch(`/api/user/profile?userId=${userId}`);
       if (resUser.ok) {
@@ -74,6 +76,8 @@ export default function DashboardClient({ lang, dict }: DashboardClientProps) {
       }
     } catch (err) {
       console.error("Error cargando datos:", err);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -98,7 +102,7 @@ export default function DashboardClient({ lang, dict }: DashboardClientProps) {
     window.location.href = `/${lang}/login`;
   };
 
-  const totalBalance = balances.reduce((acc, curr) => acc + (curr.balance || 0), 0);
+  const totalBalance = balances.reduce((acc, curr) => acc + (Number(curr.balance) || 0), 0);
 
   return (
     <main className="min-h-screen bg-gray-950 text-white font-sans relative">
@@ -127,9 +131,13 @@ export default function DashboardClient({ lang, dict }: DashboardClientProps) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="bg-gray-900/60 border border-gray-800 p-5 rounded-2xl backdrop-blur">
               <p className="text-xs text-gray-400">{dict.available_balance || "Saldo Disponible"}</p>
-              <p className="text-2xl font-mono font-bold text-emerald-400 mt-1">
-                ${totalBalance.toFixed(2)} USD
-              </p>
+              {isLoading ? (
+                <div className="h-8 w-32 bg-gray-800 animate-pulse rounded-lg mt-1"></div>
+              ) : (
+                <p className="text-2xl font-mono font-bold text-emerald-400 mt-1">
+                  ${totalBalance.toFixed(2)} USD
+                </p>
+              )}
             </div>
             <div className="bg-gray-900/60 border border-gray-800 p-5 rounded-2xl backdrop-blur">
               <p className="text-xs text-gray-400">{dict.sales_count || "Ventas Realizadas"}</p>
@@ -151,6 +159,7 @@ export default function DashboardClient({ lang, dict }: DashboardClientProps) {
             withdrawalsHistory={withdrawalsHistory}
             userId={userId}
             fetchData={fetchData}
+            isLoading={isLoading}
           />
         )}
 

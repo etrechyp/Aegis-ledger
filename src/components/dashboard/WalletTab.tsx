@@ -17,6 +17,7 @@ interface WalletTabProps {
   withdrawalsHistory?: any[];
   userId: string;
   fetchData: () => void;
+  isLoading?: boolean;
 }
 
 export default function WalletTab({
@@ -26,15 +27,20 @@ export default function WalletTab({
   withdrawalsHistory = [],
   userId,
   fetchData,
+  isLoading = false,
 }: WalletTabProps) {
   const [subTab, setSubTab] = useState<"deposit" | "withdraw">("deposit");
 
-  const totalBalance = balances.reduce((acc, curr) => acc + (curr.balance || 0), 0);
+  const totalBalance = balances.reduce((acc, curr) => acc + (Number(curr.balance) || 0), 0);
 
   return (
     <div className="space-y-6">
       {/* Resumen de Saldo */}
-      <WalletSummary totalBalance={totalBalance} />
+      <WalletSummary
+        totalBalance={totalBalance}
+        balances={balances}
+        isLoading={isLoading}
+      />
 
       {/* Tabs Depósito / Retiro */}
       <div className="flex bg-gray-900/80 border border-gray-800 p-1.5 rounded-2xl backdrop-blur shadow-2xl gap-2">
