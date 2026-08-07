@@ -33,16 +33,30 @@ export async function POST(req: Request) {
     const signature = req.headers.get("x-alchemy-signature");
     const signingKey = process.env.ALCHEMY_WEBHOOK_SIGNING_KEY;
 
+    console.log("==================== [ALCHEMY WEBHOOK INTERCEPTOR] ====================");
+    console.log("[Alchemy Webhook] Raw Body recibido:", rawBody);
+    console.log("[Alchemy Webhook] Header x-alchemy-signature:", signature);
+    console.log("[Alchemy Webhook] Signing Key configurada:", signingKey ? "SÍ (Existe)" : "NO (Falta env)");
+
     if (signingKey && signature) {
-      if (!isValidSignature(rawBody, signature, signingKey)) {
-        console.warn("[Alchemy Webhook] Firma de seguridad HMAC inválida.");
+      const valid = isValidSignature(rawBody, signature, signingKey);
+      console.log(`[Alchemy Webhook] Validación de firma HMAC: ${valid ? "VÁLIDA ✅" : "INVÁLIDA ❌"}`);
+      if (!valid) {
+        console.warn("[Alchemy Webhook] Firma de seguridad HMAC inválida. Abortando.");
         return NextResponse.json({ error: "Firma inválida" }, { status: 401 });
       }
     } else if (signingKey && !signature) {
       console.log("[Alchemy Webhook] Petición sin firma header (Simulación manual / Test)");
     }
 
-    const payload = JSON.parse(rawBody);
+    let payload: any;
+    try {
+      payload = JSON.parse(rawBody);
+    } catch (e) {
+      console.error("[Alchemy Webhook] Error parseando JSON:", e);
+      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    }
+
     const event = payload?.event;
 
     if (!event || !event.activity || !Array.isArray(event.activity)) {
@@ -57,11 +71,15 @@ export async function POST(req: Request) {
     const treasuryWallet = process.env.TREASURY_WALLET_ADDRESS;
     const gasPayerPrivateKey = process.env.GAS_STATION_PRIVATE_KEY || process.env.TREASURY_PRIVATE_KEY;
 
+    console.log(`[Alchemy Webhook] Contract Address USDT Esperado: "${usdtAddress}"`);
+
     for (const activity of event.activity) {
+      console.log("[Alchemy Webhook] Procesando actividad:", JSON.stringify(activity, null, 2));
+
       const rawContract = (activity.rawContract?.address || "").toLowerCase();
-      
+
       if (usdtAddress && rawContract && rawContract !== usdtAddress) {
-        console.log(`[Alchemy Webhook] Omitiendo contrato no deseado: ${rawContract}`);
+        console.log(`[Alchemy Webhook] Omitiendo contrato no deseado. Recibido: "${rawContract}" | Esperado: "${usdtAddress}"`);
         continue;
       }
 
@@ -92,7 +110,7 @@ export async function POST(req: Request) {
       });
 
       if (!user) {
-        console.warn(`[Alchemy Webhook] No se encontró usuario para la dirección destinataria: ${toAddress}`);
+        console.warn(`[Alchemy Webhook] No se encontró usuario en MongoDB para la dirección destinataria: ${toAddress}`);
         continue;
       }
 
@@ -139,6 +157,7 @@ export async function POST(req: Request) {
       }
     }
 
+    console.log("==================== [FIN INTERCEPTOR] ====================");
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error("[Alchemy Webhook Critical Error]:", error);
