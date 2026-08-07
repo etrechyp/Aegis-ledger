@@ -5,12 +5,10 @@ import { Copy, CheckCircle2, Clock, XCircle } from "lucide-react";
 interface Transaction {
   id: string;
   type: "DEPOSIT" | "WITHDRAWAL";
-  amount: number | string;
+  amount: any;
   currency: string;
   hash?: string;
-  confirmations?: number;
-  maxConfirmations?: number;
-  status?: "pending" | "completed" | "failed";
+  status?: "pending" | "completed" | "failed" | "CONFIRMED" | "PENDING" | "FAILED";
   date: string;
 }
 
@@ -24,6 +22,13 @@ export default function HistoryTable({ title, transactions, emptyMessage }: Hist
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
     alert("¡TxHash copiado al portapapeles!");
+  };
+
+  const formatAmount = (val: any): string => {
+    if (val === null || val === undefined) return "0.00";
+    if (typeof val === "object" && val.$numberDecimal) return val.$numberDecimal;
+    if (typeof val === "object" && typeof val.toString === "function") return val.toString();
+    return String(val);
   };
 
   return (
@@ -50,19 +55,18 @@ export default function HistoryTable({ title, transactions, emptyMessage }: Hist
             </thead>
             <tbody className="divide-y divide-gray-800/60">
               {transactions.map((tx) => {
-                const confs = tx.confirmations ?? (tx.status === "completed" ? 12 : 2);
-                const maxConfs = tx.maxConfirmations ?? 12;
-                const isPending = tx.status === "pending" || confs < maxConfs;
+                const normalizedStatus = String(tx.status).toLowerCase();
+                const isCompleted = normalizedStatus === "completed" || normalizedStatus === "confirmed";
+                const isFailed = normalizedStatus === "failed";
+                const displayAmount = formatAmount(tx.amount);
 
                 return (
                   <tr key={tx.id} className="hover:bg-gray-800/40 transition">
-                    {/* Cantidad */}
                     <td className="py-3 px-3 font-mono font-bold text-white">
-                      {tx.type === "DEPOSIT" ? "+" : "-"}{tx.amount}{" "}
+                      {tx.type === "DEPOSIT" ? "+" : "-"}{displayAmount}{" "}
                       <span className="text-[10px] text-emerald-400 font-sans">{tx.currency}</span>
                     </td>
 
-                    {/* TxHash */}
                     <td className="py-3 px-3 font-mono text-gray-400">
                       {tx.hash ? (
                         <button
@@ -78,27 +82,25 @@ export default function HistoryTable({ title, transactions, emptyMessage }: Hist
                       )}
                     </td>
 
-                    {/* Badge / Pill Profesional (Sin Emojis) */}
                     <td className="py-3 px-3">
-                      {isPending ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-medium bg-amber-950/50 text-amber-400 border border-amber-800/60 animate-pulse">
-                          <Clock className="w-3 h-3" />
-                          Pendiente ({confs}/{maxConfs})
+                      {isCompleted ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-medium bg-emerald-950/50 text-emerald-400 border border-emerald-800/60">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Exitoso
                         </span>
-                      ) : tx.status === "failed" ? (
+                      ) : isFailed ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-medium bg-red-950/50 text-red-400 border border-red-800/60">
                           <XCircle className="w-3 h-3" />
                           Fallido
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-medium bg-emerald-950/50 text-emerald-400 border border-emerald-800/60">
-                          <CheckCircle2 className="w-3 h-3" />
-                          Exitoso
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-medium bg-amber-950/50 text-amber-400 border border-amber-800/60 animate-pulse">
+                          <Clock className="w-3 h-3" />
+                          Procesando
                         </span>
                       )}
                     </td>
 
-                    {/* Fecha */}
                     <td className="py-3 px-3 text-gray-400 text-[11px]">{tx.date}</td>
                   </tr>
                 );

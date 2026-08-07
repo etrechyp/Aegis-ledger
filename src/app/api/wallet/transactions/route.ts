@@ -17,15 +17,20 @@ export async function GET(req: Request) {
       .sort({ createdAt: -1 })
       .limit(50);
 
-    const formattedTx = transactions.map((tx) => ({
-      id: tx._id.toString(),
-      type: tx.type,
-      currency: tx.currency,
-      amount: tx.amount,
-      hash: tx.txHash || null,
-      status: tx.status,
-      date: new Date(tx.createdAt).toLocaleString("es-ES"),
-    }));
+    const formattedTx = transactions.map((tx) => {
+      const statusLower = String(tx.status || "").toLowerCase();
+      const mappedStatus = statusLower === "confirmed" ? "completed" : statusLower;
+
+      return {
+        id: tx._id.toString(),
+        type: tx.type,
+        currency: tx.currency,
+        amount: tx.amount ? tx.amount.toString() : "0.00",
+        hash: tx.txHash || null,
+        status: mappedStatus,
+        date: new Date(tx.createdAt).toLocaleString("es-ES"),
+      };
+    });
 
     return NextResponse.json({
       success: true,
