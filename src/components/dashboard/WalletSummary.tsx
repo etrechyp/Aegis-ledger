@@ -5,6 +5,19 @@ interface WalletSummaryProps {
   isLoading?: boolean;
 }
 
+function formatBalance(value: number): string {
+  if (isNaN(value) || value === 0) return "0.00";
+  
+  // Truncar a 6 decimales sin redondear hacia arriba
+  const truncated = Math.floor(value * 1000000) / 1000000;
+
+  // Formatear mostrando min 2 y max 6 decimales
+  return new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 6,
+  }).format(truncated);
+}
+
 export default function WalletSummary({
   totalBalance,
   isLoading = false,
@@ -20,7 +33,7 @@ export default function WalletSummary({
           <div className="h-8 w-36 bg-gray-800 animate-pulse rounded-lg mt-1"></div>
         ) : (
           <p className="text-2xl font-mono font-bold text-emerald-400">
-            ${totalBalance.toFixed(2)}{" "}
+            ${formatBalance(totalBalance)}{" "}
             <span className="text-sm text-emerald-500 font-normal">USD</span>
           </p>
         )}
