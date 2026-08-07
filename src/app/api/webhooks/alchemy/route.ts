@@ -33,7 +33,6 @@ export async function POST(req: Request) {
     const signature = req.headers.get("x-alchemy-signature");
     const signingKey = process.env.ALCHEMY_WEBHOOK_SIGNING_KEY;
 
-    // Solo validar si la petición proviene de Alchemy (trae signature) o si se fuerza firma
     if (signingKey && signature) {
       if (!isValidSignature(rawBody, signature, signingKey)) {
         console.warn("[Alchemy Webhook] Firma de seguridad HMAC inválida.");
@@ -122,7 +121,7 @@ export async function POST(req: Request) {
         currency: "USDT",
         amount: numericAmount,
         txHash,
-        status: "COMPLETED",
+        status: "CONFIRMED",
       });
 
       console.log(`[Alchemy Webhook Exitoso] Acreditados ${parsedAmountStr} USDT al usuario ${user._id}. Tx: ${txHash}`);
