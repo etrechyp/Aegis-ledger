@@ -34,56 +34,65 @@ export async function POST(req: Request) {
     const signingKey = process.env.ALCHEMY_WEBHOOK_SIGNING_KEY;
 
     console.log("==================== [ALCHEMY WEBHOOK INTERCEPTOR] ====================");
-    console.log("[Alchemy Webhook] Raw Body recibido:", rawBody);
-    console.log("[Alchemy Webhook] Header x-alchemy-signature:", signature);
-    console.log("[Alchemy Webhook] Signing Key configurada:", signingKey ? "SÍ (Existe)" : "NO (Falta env)");
+    console.log("[Alchemy Webhook] Body Raw recibido:", rawBody);
+    console.log("[Alchemy Webhook] Signature:", signature);
 
     if (signingKey && signature) {
       const valid = isValidSignature(rawBody, signature, signingKey);
-      console.log(`[Alchemy Webhook] Validación de firma HMAC: ${valid ? "VÁLIDA ✅" : "INVÁLIDA ❌"}`);
+      console.log(`[Alchemy Webhook] Firma HMAC: ${valid ? "VÁLIDA ✅" : "INVÁLIDA ❌"}`);
       if (!valid) {
-        console.warn("[Alchemy Webhook] Firma de seguridad HMAC inválida. Abortando.");
+        console.warn("[Alchemy Webhook] Firma HMAC inválida.");
         return NextResponse.json({ error: "Firma inválida" }, { status: 401 });
       }
-    } else if (signingKey && !signature) {
-      console.log("[Alchemy Webhook] Petición sin firma header (Simulación manual / Test)");
     }
 
     let payload: any;
     try {
       payload = JSON.parse(rawBody);
     } catch (e) {
-      console.error("[Alchemy Webhook] Error parseando JSON:", e);
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
     const event = payload?.event;
 
     if (!event || !event.activity || !Array.isArray(event.activity)) {
-      console.log("[Alchemy Webhook] Evento recibido sin actividades procesables.");
-      return NextResponse.json({ success: true, message: "Sin actividades en el evento" });
+      console.log("[Alchemy Webhook] No hay lista de actividades en el payload.");
+      return NextResponse.json({ success: true, message: "Sin actividades" });
     }
 
     await dbConnect();
 
-    const usdtAddress = (process.env.NEXT_PUBLIC_USDT_CONTRACT_ADDRESS || "").toLowerCase();
+    const envContract = (
+      process.env.NEXT_PUBLIC_USDC_CONTRACT_ADDRESS ||
+      process.env.NEXT_PUBLIC_USDT_CONTRACT_ADDRESS ||
+      ""
+    ).trim().toLowerCase();
+
     const rpcUrl = process.env.BSC_RPC_URL;
     const treasuryWallet = process.env.TREASURY_WALLET_ADDRESS;
     const gasPayerPrivateKey = process.env.GAS_STATION_PRIVATE_KEY || process.env.TREASURY_PRIVATE_KEY;
 
-    console.log(`[Alchemy Webhook] Contract Address USDT Esperado: "${usdtAddress}"`);
+    console.log(`[Alchemy Webhook] Contrato en ENV: "${envContract}"`);
 
     for (const activity of event.activity) {
-      console.log("[Alchemy Webhook] Procesando actividad:", JSON.stringify(activity, null, 2));
+      console.log("[Alchemy Webhook] Objeto Activity:", JSON.stringify(activity, null, 2));
 
-      const rawContract = (activity.rawContract?.address || "").toLowerCase();
+      // Extraer dirección del contrato desde múltiples posibles campos de Alchemy
+      const rawContract = (
+        activity.rawContract?.address ||
+        activity.contractAddress ||
+        ""
+      ).trim().toLowerCase();
 
-      if (usdtAddress && rawContract && rawContract !== usdtAddress) {
-        console.log(`[Alchemy Webhook] Omitiendo contrato no deseado. Recibido: "${rawContract}" | Esperado: "${usdtAddress}"`);
+      console.log(`[Alchemy Webhook] Contrato recibido en evento: "${rawContract}"`);
+
+      // Si hay un contrato en .env y viene un contrato en el evento, verificar match
+      if (envContract && rawContract && rawContract !== envContract) {
+        console.log(`[Alchemy Webhook] ❌ OMITIDO: El contrato recibido (${rawContract}) no coincide con el ENV (${envContract})`);
         continue;
       }
 
-      const toAddress = (activity.toAddress || "").toLowerCase();
+      const toAddress = (activity.toAddress || "").trim().toLowerCase();
       const txHash = activity.hash;
 
       let parsedAmountStr = "0";
@@ -96,11 +105,11 @@ export async function POST(req: Request) {
 
       const numericAmount = Number(parsedAmountStr);
       if (numericAmount <= 0) {
-        console.log(`[Alchemy Webhook] Monto inválido u omitido: ${parsedAmountStr}`);
+        console.log(`[Alchemy Webhook] Monto inválido: ${parsedAmountStr}`);
         continue;
       }
 
-      console.log(`[Alchemy Webhook] Buscando usuario asociado a la wallet: ${toAddress}`);
+      console.log(`[Alchemy Webhook] Buscando usuario para wallet destinataria: ${toAddress}`);
 
       const user = await User.findOne({
         $or: [
@@ -110,46 +119,46 @@ export async function POST(req: Request) {
       });
 
       if (!user) {
-        console.warn(`[Alchemy Webhook] No se encontró usuario en MongoDB para la dirección destinataria: ${toAddress}`);
+        console.warn(`[Alchemy Webhook] ❌ NO ENCONTRADO: Billetera ${toAddress} no pertenece a ningún usuario registrado en DB.`);
         continue;
       }
 
       const existingTx = await Transaction.findOne({ txHash });
       if (existingTx) {
-        console.log(`[Alchemy Webhook] Transacción ${txHash} ya fue procesada anteriormente.`);
+        console.log(`[Alchemy Webhook] Transacción ${txHash} ya procesada.`);
         continue;
       }
 
-      const userAccount = await getOrCreateAccount("USDT", "USER_BALANCE", user._id.toString());
-      const gatewayAccount = await getOrCreateAccount("USDT", "BLOCKCHAIN_GATEWAY");
+      const userAccount = await getOrCreateAccount("USDC", "USER_BALANCE", user._id.toString());
+      const gatewayAccount = await getOrCreateAccount("USDC", "BLOCKCHAIN_GATEWAY");
 
       await recordDoubleEntryTransaction({
         transactionId: `DEPOSIT-${txHash}`,
         type: "DEPOSIT",
-        currency: "USDT",
+        currency: "USDC",
         amount: parsedAmountStr,
         fromAccountId: gatewayAccount._id.toString(),
         toAccountId: userAccount._id.toString(),
-        description: `Depósito verificado vía Alchemy: ${txHash}`,
+        description: `Depósito USDC vía Alchemy: ${txHash}`,
       });
 
       await Transaction.create({
         userId: user._id,
         type: "DEPOSIT",
-        currency: "USDT",
+        currency: "USDC",
         amount: numericAmount,
         txHash,
         status: "CONFIRMED",
       });
 
-      console.log(`[Alchemy Webhook Exitoso] Acreditados ${parsedAmountStr} USDT al usuario ${user._id}. Tx: ${txHash}`);
+      console.log(`[Alchemy Webhook ✅ ÉXITO] Acreditados ${parsedAmountStr} USDC a usuario ${user._id}`);
 
       const userPrivateKey = user.depositPrivateKey || user.depositWalletPrivateKey;
       if (userPrivateKey && treasuryWallet && gasPayerPrivateKey && rpcUrl) {
         sweepDepositWallet({
           depositWalletPrivateKey: userPrivateKey,
           treasuryWalletAddress: treasuryWallet,
-          tokenContractAddress: usdtAddress,
+          tokenContractAddress: envContract,
           gasPayerPrivateKey,
           rpcUrl,
           minThresholdUsd: 5,
@@ -157,10 +166,10 @@ export async function POST(req: Request) {
       }
     }
 
-    console.log("==================== [FIN INTERCEPTOR] ====================");
+    console.log("==================== [FIN WEBHOOK] ====================");
     return NextResponse.json({ success: true });
   } catch (error: any) {
-    console.error("[Alchemy Webhook Critical Error]:", error);
+    console.error("[Alchemy Webhook Error]:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
