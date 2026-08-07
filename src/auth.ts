@@ -66,6 +66,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
+    async jwt({ token, user, trigger, session }) {
+      if (user) {
+        token.sub = user.id;
+        token.username = (user as any).username;
+        token.role = (user as any).role;
+        token.isBanned = (user as any).isBanned;
+        token.isKycVerified = (user as any).isKycVerified;
+      }
+
+      if (trigger === "update" && session) {
+        token = { ...token, ...session };
+      }
+
+      return token;
+    },
     async session({ session, token }) {
       if (token && session.user) {
         session.user.id = token.sub as string;
@@ -75,16 +90,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         (session.user as any).isKycVerified = token.isKycVerified;
       }
       return session;
-    },
-    async jwt({ token, user }) {
-      if (user) {
-        token.sub = user.id;
-        token.username = (user as any).username;
-        token.role = (user as any).role;
-        token.isBanned = (user as any).isBanned;
-        token.isKycVerified = (user as any).isKycVerified;
-      }
-      return token;
     },
   },
   pages: {

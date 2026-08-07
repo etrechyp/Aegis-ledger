@@ -22,7 +22,7 @@ export async function sweepDepositWallet({
   tokenContractAddress,
   gasPayerPrivateKey,
   rpcUrl,
-  minThresholdUsd = 20,
+  minThresholdUsd = 1,
 }: SweepParams) {
   const provider = new ethers.JsonRpcProvider(rpcUrl);
   const depositWallet = new ethers.Wallet(depositWalletPrivateKey, provider);
@@ -41,25 +41,31 @@ export async function sweepDepositWallet({
     };
   }
 
-  // Estimación dinámica de Gas en la red
+  // 1. Estimación dinámica de Gas en BSC / Testnet
   const bnbBalance = await provider.getBalance(depositWallet.address);
   const feeData = await provider.getFeeData();
   const gasPrice = feeData.gasPrice || ethers.parseUnits("3", "gwei");
-  const estimatedGasLimit = BigInt(60000);
+  const estimatedGasLimit = BigInt(65000); // Límite seguro para transferencias ERC20
   const requiredBnbForGas = gasPrice * estimatedGasLimit;
 
+  // 2. Subsidio de Gas si la wallet de depósito no posee suficiente BNB
   if (bnbBalance < requiredBnbForGas) {
-    console.log(`[Sweeper] Fondeando BNB para gas a ${depositWallet.address}...`);
+    const missingGas = requiredBnbForGas - bnbBalance;
+    console.log(`[Sweeper] Fondeando ${ethers.formatEther(missingGas)} BNB para gas a ${depositWallet.address}...`);
+
     const gasTx = await gasPayerWallet.sendTransaction({
       to: depositWallet.address,
-      value: requiredBnbForGas - bnbBalance,
+      value: missingGas,
     });
-    await gasTx.wait();
+    
+    // Esperar 1 confirmación de bloque obligatoria antes de proceder
+    await gasTx.wait(1);
   }
 
-  console.log(`[Sweeper] Recolectando ${decBalance.toString()} tokens de ${depositWallet.address} -> Tesorería...`);
+  // 3. Barrido de tokens USDT hacia la Billetera de Tesorería
+  console.log(`[Sweeper] Recolectando ${decBalance.toString()} USDT desde ${depositWallet.address} -> Tesorería (${treasuryWalletAddress})...`);
   const sweepTx = await tokenContract.transfer(treasuryWalletAddress, rawBalance);
-  const receipt = await sweepTx.wait();
+  const receipt = await sweepTx.wait(1);
 
   return {
     swept: true,

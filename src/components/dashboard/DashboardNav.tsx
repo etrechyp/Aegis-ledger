@@ -28,7 +28,6 @@ import {
 } from "lucide-react";
 
 export type TabType =
-  // Usuario Trader
   | "dashboard"
   | "wallet"
   | "listings"
@@ -36,19 +35,16 @@ export type TabType =
   | "purchases"
   | "reports"
   | "profile"
-  // Moderación & Staff (Admin, Co-Founder, Founder)
   | "disputes"
   | "kyc_reviews"
   | "bans"
   | "withdraw_queue"
   | "support_tickets"
-  // SuperAdmin (Co-Founder & Founder)
   | "global_stats"
   | "analytics"
   | "staff_mgmt"
   | "vaults_monitoring"
   | "system_audit"
-  // Exclusivo Founder
   | "fees_config"
   | "emergency_breaker";
 
@@ -105,23 +101,23 @@ export default function DashboardNav({
   ];
 
   return (
-    <div className="bg-gray-900/80 border border-gray-800 rounded-2xl p-3 backdrop-blur shadow-2xl space-y-3">
+    <div className="bg-gray-900/80 border border-gray-800 rounded-xl px-3.5 py-2.5 lg:p-2.5 backdrop-blur shadow-lg">
       {/* Header Móvil */}
-      <div className="flex lg:hidden items-center justify-between px-2 py-1">
+      <div className="flex lg:hidden items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+          <span className="text-xs font-semibold text-gray-300 uppercase tracking-wider">
             Menú del Sistema
           </span>
           {userRole === "founder" ? (
-            <span className="text-[10px] font-mono bg-purple-950 text-purple-400 border border-purple-800 px-2 py-0.5 rounded-full flex items-center gap-1">
+            <span className="text-[9px] font-mono bg-purple-950/80 text-purple-300 border border-purple-800/80 px-2 py-0.5 rounded-md flex items-center gap-1">
               <Crown className="w-3 h-3 text-amber-400" /> FOUNDER
             </span>
           ) : userRole === "co-founder" ? (
-            <span className="text-[10px] font-mono bg-cyan-950 text-cyan-400 border border-cyan-800 px-2 py-0.5 rounded-full flex items-center gap-1">
+            <span className="text-[9px] font-mono bg-cyan-950/80 text-cyan-300 border border-cyan-800/80 px-2 py-0.5 rounded-md flex items-center gap-1">
               <Sparkles className="w-3 h-3" /> CO-FOUNDER
             </span>
           ) : isStaff ? (
-            <span className="text-[10px] font-mono bg-amber-950 text-amber-400 border border-amber-800 px-2 py-0.5 rounded-full flex items-center gap-1">
+            <span className="text-[9px] font-mono bg-amber-950/80 text-amber-300 border border-amber-800/80 px-2 py-0.5 rounded-md flex items-center gap-1">
               <ShieldAlert className="w-3 h-3" /> ADMIN
             </span>
           ) : null}
@@ -129,17 +125,17 @@ export default function DashboardNav({
 
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-2 text-gray-400 hover:text-white bg-gray-800/60 rounded-xl border border-gray-700 transition"
+          className="p-1.5 text-gray-400 hover:text-white bg-gray-800/60 rounded-lg border border-gray-700 transition"
           aria-label="Toggle Menu"
         >
-          {mobileMenuOpen ? <X className="w-5 h-5 text-emerald-400" /> : <Menu className="w-5 h-5" />}
+          {mobileMenuOpen ? <X className="w-4 h-4 text-emerald-400" /> : <Menu className="w-4 h-4" />}
         </button>
       </div>
 
       {/* Menú de Navegación */}
-      <div className={`${mobileMenuOpen ? "block" : "hidden"} lg:block space-y-3 pt-3 lg:pt-0`}>
+      <div className={`${mobileMenuOpen ? "block pt-3" : "hidden"} lg:block space-y-2`}>
         {/* Nivel Usuario Trader */}
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-gray-800/80 pb-3">
+        <div className="flex flex-wrap items-center gap-1">
           {traderNav.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -147,24 +143,24 @@ export default function DashboardNav({
               <button
                 key={item.id}
                 onClick={() => onSelectTab(item.id as TabType)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition w-full sm:w-auto justify-start ${
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition w-full sm:w-auto justify-start ${
                   isActive
-                    ? "bg-emerald-500 text-gray-950 font-bold shadow-lg shadow-emerald-500/20"
-                    : "text-gray-400 hover:text-white hover:bg-gray-800/60"
+                    ? "bg-emerald-500 text-gray-950 font-bold shadow-md shadow-emerald-500/15"
+                    : "text-gray-400 hover:text-white hover:bg-gray-800/50"
                 }`}
               >
-                <Icon className={`w-4 h-4 ${isActive ? "text-gray-950" : "text-emerald-400"}`} />
+                <Icon className={`w-3.5 h-3.5 ${isActive ? "text-gray-950" : "text-emerald-400"}`} />
                 <span>{item.label}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Nivel Staff / Moderación (Admin, Co-Founder, Founder) */}
+        {/* Nivel Staff / Moderación */}
         {isStaff && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-amber-400 bg-amber-950/80 border border-amber-800/80 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
-              <ShieldAlert className="w-3.5 h-3.5" /> Staff
+          <div className="flex flex-wrap items-center gap-1 pt-1.5 border-t border-gray-800/60">
+            <span className="text-[9px] font-mono uppercase tracking-wider text-amber-400 bg-amber-950/60 border border-amber-800/60 px-2 py-1 rounded-md flex items-center gap-1">
+              <ShieldAlert className="w-3 h-3" /> Staff
             </span>
             {adminNav.map((item) => {
               const Icon = item.icon;
@@ -173,10 +169,10 @@ export default function DashboardNav({
                 <button
                   key={item.id}
                   onClick={() => onSelectTab(item.id as TabType)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition w-full sm:w-auto ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition w-full sm:w-auto ${
                     isActive
-                      ? "bg-amber-500 text-gray-950 font-bold shadow-lg shadow-amber-500/20"
-                      : "bg-gray-950/60 border border-gray-800 text-gray-400 hover:text-amber-300 hover:border-amber-800"
+                      ? "bg-amber-500 text-gray-950 font-bold shadow-md shadow-amber-500/15"
+                      : "bg-gray-950/40 border border-gray-800/80 text-gray-400 hover:text-amber-300 hover:border-amber-800/80"
                   }`}
                 >
                   <Icon className={`w-3.5 h-3.5 ${isActive ? "text-gray-950" : "text-amber-400"}`} />
@@ -187,11 +183,11 @@ export default function DashboardNav({
           </div>
         )}
 
-        {/* Nivel SuperAdmin (Co-Founder & Founder) */}
+        {/* Nivel SuperAdmin */}
         {isSuperAdmin && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-gray-800/60">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-400 bg-cyan-950/80 border border-cyan-800/80 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" /> SuperAdmin
+          <div className="flex flex-wrap items-center gap-1 pt-1.5 border-t border-gray-800/60">
+            <span className="text-[9px] font-mono uppercase tracking-wider text-cyan-400 bg-cyan-950/60 border border-cyan-800/60 px-2 py-1 rounded-md flex items-center gap-1">
+              <Sparkles className="w-3 h-3" /> SuperAdmin
             </span>
             {superAdminNav.map((item) => {
               const Icon = item.icon;
@@ -200,10 +196,10 @@ export default function DashboardNav({
                 <button
                   key={item.id}
                   onClick={() => onSelectTab(item.id as TabType)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition w-full sm:w-auto ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition w-full sm:w-auto ${
                     isActive
-                      ? "bg-cyan-500 text-gray-950 font-bold shadow-lg shadow-cyan-500/20"
-                      : "bg-gray-950/60 border border-gray-800 text-gray-400 hover:text-cyan-300 hover:border-cyan-800"
+                      ? "bg-cyan-500 text-gray-950 font-bold shadow-md shadow-cyan-500/15"
+                      : "bg-gray-950/40 border border-gray-800/80 text-gray-400 hover:text-cyan-300 hover:border-cyan-800/80"
                   }`}
                 >
                   <Icon className={`w-3.5 h-3.5 ${isActive ? "text-gray-950" : "text-cyan-400"}`} />
@@ -216,9 +212,9 @@ export default function DashboardNav({
 
         {/* Nivel Exclusivo Founder */}
         {userRole === "founder" && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-purple-900/40">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-purple-300 bg-purple-950/80 border border-purple-800/80 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
-              <Crown className="w-3.5 h-3.5 text-amber-400" /> Founder Only
+          <div className="flex flex-wrap items-center gap-1 pt-1.5 border-t border-purple-900/40">
+            <span className="text-[9px] font-mono uppercase tracking-wider text-purple-300 bg-purple-950/60 border border-purple-800/60 px-2 py-1 rounded-md flex items-center gap-1">
+              <Crown className="w-3 h-3 text-amber-400" /> Founder
             </span>
             {founderOnlyNav.map((item) => {
               const Icon = item.icon;
@@ -227,10 +223,10 @@ export default function DashboardNav({
                 <button
                   key={item.id}
                   onClick={() => onSelectTab(item.id as TabType)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition w-full sm:w-auto ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition w-full sm:w-auto ${
                     isActive
-                      ? "bg-purple-600 text-white font-bold shadow-lg shadow-purple-600/20"
-                      : "bg-gray-950/60 border border-gray-800 text-purple-300/80 hover:text-purple-200 hover:border-purple-800"
+                      ? "bg-purple-600 text-white font-bold shadow-md shadow-purple-600/15"
+                      : "bg-gray-950/40 border border-gray-800/80 text-purple-300/80 hover:text-purple-200 hover:border-purple-800/80"
                   }`}
                 >
                   <Icon className={`w-3.5 h-3.5 ${isActive ? "text-white" : "text-purple-400"}`} />

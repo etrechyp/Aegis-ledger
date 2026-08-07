@@ -93,6 +93,11 @@ export default function DashboardClient({ lang, dict }: DashboardClientProps) {
     setMobileMenuOpen(false);
   };
 
+  const handleLogout = async () => {
+    await signOut({ redirect: false });
+    window.location.href = `/${lang}/login`;
+  };
+
   const totalBalance = balances.reduce((acc, curr) => acc + (curr.balance || 0), 0);
 
   return (
@@ -101,7 +106,7 @@ export default function DashboardClient({ lang, dict }: DashboardClientProps) {
         userId={userId}
         locale={lang}
         t={{ logout: dict.logout || "Cerrar Sesión" }}
-        onLogout={() => signOut({ callbackUrl: `/${lang}/login` })}
+        onLogout={handleLogout}
       />
 
       <div className="max-w-7xl mx-auto p-4 sm:p-6 md:p-8 space-y-6">

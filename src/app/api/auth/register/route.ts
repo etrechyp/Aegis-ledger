@@ -3,10 +3,10 @@ import dbConnect from "@/lib/db";
 import User from "@/models/User";
 import bcrypt from "bcryptjs";
 import { deriveUserDepositAddress } from "@/lib/crypto";
+import { addWalletToAlchemyWebhook } from "@/lib/alchemy";
 
 const RESERVED_USERNAMES = [
-  "admin", "god", "support", "root", "system", "moderator",
-  "api", "null", "undefined", "aegis", "lootia", "help", "official"
+  "admin", "god", "support", "root", "system", "moderator", "api", "null", "undefined", "aegis", "lootia", "help", "official"
 ];
 
 function isSequentialPassword(pwd: string): boolean {
@@ -85,9 +85,11 @@ export async function POST(request: Request) {
       }
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const userCount = await User.countDocuments();
-    const depositIndex = userCount;
+    const hashedPassword = await bcrypt.hash(password, 12);
+    
+    // Obtención del índice del último usuario para derivar wallet secuencial
+    const lastUser = await User.findOne({}, { depositIndex: 1 }).sort({ depositIndex: -1 }).lean();
+    const depositIndex = lastUser && typeof lastUser.depositIndex === "number" ? lastUser.depositIndex + 1 : 0;
 
     const xpub = process.env.MASTER_XPUB || "";
     let depositAddress = "";
@@ -112,6 +114,13 @@ export async function POST(request: Request) {
       depositIndex,
       depositAddress,
     });
+
+    // Registrar automáticamente la wallet en Alchemy
+    if (depositAddress) {
+      addWalletToAlchemyWebhook(depositAddress).catch((err) =>
+        console.error("[Alchemy] Error al registrar wallet en registro:", err.message)
+      );
+    }
 
     return NextResponse.json(
       { message: "Usuario creado exitosamente", userId: newDbUser._id, depositAddress },
