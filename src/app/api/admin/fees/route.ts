@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import connectDB from "@/lib/db";
 import FeeConfig from "@/models/FeeConfig";
 import { LedgerAccount } from "@/models/Ledger";
-import { parseDecimal128 } from "@/lib/ledger";
+import { parseDecimal128, getOrCreateAccount, recordDoubleEntryTransaction } from "@/lib/ledger";
 
 const DEFAULT_FEES = {
   minWithdrawalUsd: 20.0,
@@ -100,6 +100,82 @@ export async function PUT(req: Request) {
       {
         success: false,
         message: "Error interno al actualizar las tarifas.",
+        error: error.message,
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST() {
+  try {
+    const session = await auth();
+    const user = session?.user as any;
+
+    if (!user || user.role !== "founder") {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Acceso denegado: Se requieren permisos de Founder.",
+        },
+        { status: 403 }
+      );
+    }
+
+    await connectDB();
+
+    const feeAccounts = await LedgerAccount.find({
+      accountType: { $in: ["FEE_REVENUE", "SYSTEM_FEES"] },
+    });
+
+    if (!feeAccounts || feeAccounts.length === 0) {
+      return NextResponse.json(
+        { success: false, message: "No hay fondos de comisiones disponibles para canjear." },
+        { status: 400 }
+      );
+    }
+
+    let totalRedeemed = 0;
+    const founderUserId = user.id || user._id;
+
+    for (const feeAcc of feeAccounts) {
+      const balanceNum = parseDecimal128(feeAcc.balance).toNumber();
+      if (balanceNum > 0) {
+        const currency = feeAcc.currency as "USDT" | "USDC";
+        const founderAccount = await getOrCreateAccount(currency, "USER_BALANCE", founderUserId);
+
+        await recordDoubleEntryTransaction({
+          transactionId: `FEEREDEEM-${Date.now()}-${feeAcc._id}`,
+          type: "FEE",
+          currency,
+          amount: balanceNum.toString(),
+          fromAccountId: feeAcc._id,
+          toAccountId: founderAccount._id,
+          description: `Canje de comisiones acumuladas a cuenta Founder (${user.email || founderUserId})`,
+        });
+
+        totalRedeemed += balanceNum;
+      }
+    }
+
+    if (totalRedeemed <= 0) {
+      return NextResponse.json(
+        { success: false, message: "El saldo acumulado de comisiones es cero." },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: `¡Se han transferido $${totalRedeemed.toFixed(2)} USD a tu cuenta personal de Founder!`,
+      amountRedeemed: totalRedeemed,
+    });
+  } catch (error: any) {
+    console.error("Error POST /api/admin/fees:", error);
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Error al procesar el canje de comisiones.",
         error: error.message,
       },
       { status: 500 }
