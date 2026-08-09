@@ -115,11 +115,13 @@ export async function POST(req: Request) {
       );
     }
 
-    let filter: any = { depositIndex: { $exists: true, $ne: null } };
+    let filter: any = {};
     if (targetUserId) {
       filter._id = targetUserId;
     } else if (depositIndex !== undefined && depositIndex !== null) {
       filter.depositIndex = depositIndex;
+    } else {
+      filter.depositIndex = { $exists: true, $ne: null };
     }
 
     const targetUsers = await User.find(filter);
@@ -127,6 +129,10 @@ export async function POST(req: Request) {
 
     for (const u of targetUsers) {
       try {
+        if (typeof u.depositIndex !== "number") {
+          continue;
+        }
+
         const userPrivateKey = deriveUserPrivateKey(u.depositIndex);
 
         const sweptTokens = await sweepUserWallet({
@@ -136,7 +142,7 @@ export async function POST(req: Request) {
           rpcUrl,
           tokens,
           minThreshold: 0,
-          ignoreThreshold: true, // Barrido TOTAL de pánico
+          ignoreThreshold: true,
         });
 
         if (sweptTokens.length > 0) {
