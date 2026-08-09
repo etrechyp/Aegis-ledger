@@ -18,6 +18,12 @@ interface HistoryTableProps {
   emptyMessage: string;
 }
 
+const CRYPTO_ICONS: Record<string, string> = {
+  USDT: "https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/svg/color/usdt.svg",
+  USDC: "https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/svg/color/usdc.svg",
+  BNB: "https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/svg/color/bnb.svg",
+};
+
 function formatFechaUTC(dateString: string): string {
   if (!dateString) return "-";
   const date = new Date(dateString);
@@ -76,7 +82,9 @@ export default function HistoryTable({ title, transactions, emptyMessage }: Hist
           <table className="w-full text-left text-xs whitespace-nowrap">
             <thead className="text-gray-400 bg-gray-950 border-b border-gray-800">
               <tr>
-                <th className="py-2.5 px-3 rounded-l-lg font-medium">Cantidad</th>
+                <th className="py-2.5 px-3 rounded-l-lg font-medium">Moneda</th>
+                <th className="py-2.5 px-3 font-medium">Red</th>
+                <th className="py-2.5 px-3 font-medium">Cantidad</th>
                 <th className="py-2.5 px-3 font-medium">TxHash</th>
                 <th className="py-2.5 px-3 font-medium">Fecha</th>
                 <th className="py-2.5 px-3 rounded-r-lg font-medium">Estado</th>
@@ -88,14 +96,43 @@ export default function HistoryTable({ title, transactions, emptyMessage }: Hist
                 const isCompleted = normalizedStatus === "completed" || normalizedStatus === "confirmed";
                 const isFailed = normalizedStatus === "failed";
                 const displayAmount = formatAmount(tx.amount);
+                const currencyKey = (tx.currency || "USDT").toUpperCase();
+                const currencyIcon = CRYPTO_ICONS[currencyKey] || CRYPTO_ICONS.USDT;
 
                 return (
                   <tr key={tx.id} className="hover:bg-gray-800/40 transition">
-                    <td className="py-3 px-3 font-mono font-bold text-white">
-                      {tx.type === "DEPOSIT" ? "+" : "-"}{displayAmount}{" "}
-                      <span className="text-[10px] text-emerald-400 font-sans">{tx.currency}</span>
+                    {/* Columna Moneda con Ícono */}
+                    <td className="py-3 px-3">
+                      <div className="flex items-center gap-1.5">
+                        <img
+                          src={currencyIcon}
+                          alt={currencyKey}
+                          className="w-4 h-4 rounded-full shrink-0"
+                        />
+                        <span className="font-mono font-bold text-gray-200">{currencyKey}</span>
+                      </div>
                     </td>
 
+                    {/* Columna Red con Ícono BNB Chain */}
+                    <td className="py-3 px-3">
+                      <div className="flex items-center gap-1.5" title="BNB Smart Chain (BEP20)">
+                        <img
+                          src={CRYPTO_ICONS.BNB}
+                          alt="BNB Chain"
+                          className="w-4 h-4 rounded-full shrink-0"
+                        />
+                        <span className="font-mono text-[11px] text-gray-400">BEP20</span>
+                      </div>
+                    </td>
+
+                    {/* Cantidad */}
+                    <td className="py-3 px-3 font-mono font-bold text-white">
+                      <span className={tx.type === "DEPOSIT" ? "text-emerald-400" : "text-amber-400"}>
+                        {tx.type === "DEPOSIT" ? "+" : "-"}${displayAmount}
+                      </span>
+                    </td>
+
+                    {/* TxHash */}
                     <td className="py-3 px-3 font-mono text-gray-400">
                       {tx.hash ? (
                         <button
@@ -111,10 +148,12 @@ export default function HistoryTable({ title, transactions, emptyMessage }: Hist
                       )}
                     </td>
 
+                    {/* Fecha */}
                     <td className="py-3 px-3 text-gray-400 text-[11px]">
                       {formatFechaUTC(tx.date)}
                     </td>
 
+                    {/* Estado */}
                     <td className="py-3 px-3">
                       {isCompleted ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-medium bg-emerald-950/50 text-emerald-400 border border-emerald-800/60">

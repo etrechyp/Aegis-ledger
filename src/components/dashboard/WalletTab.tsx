@@ -4,6 +4,7 @@ import { useState } from "react";
 import WalletSummary from "./WalletSummary";
 import DepositSection from "./DepositSection";
 import WithdrawSection from "./WithdrawSection";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 
 interface BalanceItem {
   currency: string;
@@ -47,23 +48,25 @@ export default function WalletTab({
       <div className="flex bg-gray-900/80 border border-gray-800 p-1.5 rounded-2xl backdrop-blur shadow-2xl gap-2">
         <button
           onClick={() => setSubTab("deposit")}
-          className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+          className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-2 ${
             subTab === "deposit"
               ? "bg-emerald-500 text-gray-950 font-bold shadow-lg shadow-emerald-500/20"
               : "text-gray-400 hover:text-white hover:bg-gray-800/60"
           }`}
         >
-          📥 Depósitos
+          <ArrowDownLeft className="w-4 h-4" />
+          <span>Depósitos</span>
         </button>
         <button
           onClick={() => setSubTab("withdraw")}
-          className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+          className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-2 ${
             subTab === "withdraw"
               ? "bg-emerald-500 text-gray-950 font-bold shadow-lg shadow-emerald-500/20"
               : "text-gray-400 hover:text-white hover:bg-gray-800/60"
           }`}
         >
-          📤 Retiros On-Chain
+          <ArrowUpRight className="w-4 h-4" />
+          <span>Retiros On-Chain</span>
         </button>
       </div>
 
