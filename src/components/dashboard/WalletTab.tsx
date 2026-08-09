@@ -40,6 +40,7 @@ export default function WalletTab({
         totalBalance={totalBalance}
         balances={balances}
         isLoading={isLoading}
+        onRefresh={fetchData}
       />
 
       {/* Tabs Depósito / Retiro */}

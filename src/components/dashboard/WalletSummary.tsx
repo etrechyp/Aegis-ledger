@@ -1,13 +1,21 @@
 "use client";
 
+import { RefreshCw } from "lucide-react";
+
+interface BalanceItem {
+  currency: string;
+  balance: number;
+}
+
 interface WalletSummaryProps {
   totalBalance: number;
+  balances?: BalanceItem[];
   isLoading?: boolean;
+  onRefresh?: () => void;
 }
 
 function formatBalance(value: number): string {
   if (isNaN(value) || value === 0) return "0.00";
-  
   // Truncar a 6 decimales sin redondear hacia arriba
   const truncated = Math.floor(value * 1000000) / 1000000;
 
@@ -21,14 +29,28 @@ function formatBalance(value: number): string {
 export default function WalletSummary({
   totalBalance,
   isLoading = false,
+  onRefresh,
 }: WalletSummaryProps) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       {/* Card Saldo Disponible */}
-      <div className="bg-gray-900/80 border border-gray-800 p-5 rounded-2xl shadow-2xl backdrop-blur space-y-1">
-        <p className="text-xs text-gray-400 font-semibold uppercase tracking-wider">
-          Saldo Total Estimado
-        </p>
+      <div className="bg-gray-900/80 border border-gray-800 p-5 rounded-2xl shadow-2xl backdrop-blur space-y-1 relative">
+        <div className="flex items-center justify-between">
+          <p className="text-xs text-gray-400 font-semibold uppercase tracking-wider">
+            Saldo Total Estimado
+          </p>
+          {onRefresh && (
+            <button
+              onClick={onRefresh}
+              disabled={isLoading}
+              title="Actualizar saldo"
+              className="p-1.5 rounded-lg bg-gray-800/80 hover:bg-gray-700 text-gray-400 hover:text-white transition cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-emerald-400" : ""}`} />
+            </button>
+          )}
+        </div>
+
         {isLoading ? (
           <div className="h-8 w-36 bg-gray-800 animate-pulse rounded-lg mt-1"></div>
         ) : (
@@ -38,7 +60,7 @@ export default function WalletSummary({
           </p>
         )}
         <p className="text-[10px] text-gray-500">
-          Soporta depósitos en USDT y USDC (BEP20)
+          Soporta depósitos en la red BNB Smart Chain (BEP20)
         </p>
       </div>
 

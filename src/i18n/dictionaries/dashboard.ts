@@ -2,6 +2,14 @@ export const dashboard = {
   es: {
     title: "Panel de Control",
     welcome: "Bienvenido de nuevo",
+    vaults: {
+      title: "Custodia & Vaults",
+      sweeperManual: "Ejecución Manual del Sweeper (> $1 Stablecoins)",
+      sweeperEmergency: "Barrido TOTAL de Emergencia",
+      treasury: "Treasury System",
+      gasStation: "Gas Station (BNB)",
+      totalDb: "Total Usuarios DB",
+    },
     profile: {
       verifiedSeller: "Vendedor Verificado",
       viewPublicProfile: "Ver Mi Perfil Público P2P",
@@ -50,6 +58,14 @@ export const dashboard = {
   en: {
     title: "Dashboard",
     welcome: "Welcome back",
+    vaults: {
+      title: "Custody & Vaults",
+      sweeperManual: "Manual Sweeper (> $1 Stablecoins)",
+      sweeperEmergency: "Emergency TOTAL Sweep",
+      treasury: "Treasury System",
+      gasStation: "Gas Station (BNB)",
+      totalDb: "Total DB Users",
+    },
     profile: {
       verifiedSeller: "Verified Seller",
       viewPublicProfile: "View My Public P2P Profile",
@@ -98,6 +114,14 @@ export const dashboard = {
   pt: {
     title: "Painel",
     welcome: "Bem-vindo de volta",
+    vaults: {
+      title: "Custódia e Vaults",
+      sweeperManual: "Execução Manual do Sweeper (> $1 Stablecoins)",
+      sweeperEmergency: "Varredura TOTAL de Emergência",
+      treasury: "Treasury System",
+      gasStation: "Gas Station (BNB)",
+      totalDb: "Total Usuários DB",
+    },
     profile: {
       verifiedSeller: "Vendedor Verificado",
       viewPublicProfile: "Ver Meu Perfil Público P2P",
@@ -146,6 +170,14 @@ export const dashboard = {
   fr: {
     title: "Tableau de bord",
     welcome: "Bon retour",
+    vaults: {
+      title: "Garde & Coffres",
+      sweeperManual: "Balayage Manuel (> $1 Stablecoins)",
+      sweeperEmergency: "Balayage TOTAL d'Urgence",
+      treasury: "Système de Trésorerie",
+      gasStation: "Station de Gaz (BNB)",
+      totalDb: "Total Utilisateurs BD",
+    },
     profile: {
       verifiedSeller: "Vendeur Vérifié",
       viewPublicProfile: "Voir Mon Profil Public P2P",
@@ -194,6 +226,14 @@ export const dashboard = {
   zh: {
     title: "仪表板",
     welcome: "欢迎回来",
+    vaults: {
+      title: "托管与金库",
+      sweeperManual: "手动划转 (> $1 稳定币)",
+      sweeperEmergency: "紧急全额划转",
+      treasury: "国库系统",
+      gasStation: "Gas 站 (BNB)",
+      totalDb: "数据库用户总数",
+    },
     profile: {
       verifiedSeller: "已验证卖家",
       viewPublicProfile: "查看我的公开 P2P 个人资料",
@@ -242,6 +282,14 @@ export const dashboard = {
   jp: {
     title: "ダッシュボード",
     welcome: "おかえりなさい",
+    vaults: {
+      title: "カストディ＆ヴォールト",
+      sweeperManual: "手動スウィープ実行 (> $1 ステーブルコイン)",
+      sweeperEmergency: "緊急全額スウィープ",
+      treasury: "トレジャリーシステム",
+      gasStation: "ガスステーション (BNB)",
+      totalDb: "DBユーザー合計",
+    },
     profile: {
       verifiedSeller: "認証済みセラー",
       viewPublicProfile: "公開P2Pプロフィールを見る",
@@ -264,7 +312,7 @@ export const dashboard = {
       successSaved: "データが正常に更新されました！",
       errorSaving: "データの更新中にエラーが発生しました",
       kycTitle: "本人確認 (KYC)",
-      kycDesc: "身分証明書をアップロードして認証済みセラーバッジを受け取ります。",
+      kycDesc: "身分証明書をアップロードして認証済みセラー バッジを受け取ります。",
       security: {
         changePasswordTitle: "パスワードの変更",
         currentPassword: "現在のパスワード",

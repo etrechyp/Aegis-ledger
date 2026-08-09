@@ -12,6 +12,8 @@ import {
   ShieldCheck,
   ArrowUpRight,
   DollarSign,
+  PiggyBank,
+  Sparkles,
 } from "lucide-react";
 
 interface FeeState {
@@ -24,45 +26,49 @@ interface FeeState {
   p2pEscrowFeePercent: number | "";
 }
 
-const DEFAULT_FEES: FeeState = {
-  minWithdrawalUsd: 20.0,
-  withdrawalFeePercent: 5.0,
-  currenciesFeePercent: 1.5,
-  itemsFeePercent: 2.5,
-  accountsFeePercent: 5.0,
-  giftCardsFeePercent: 3.0,
-  p2pEscrowFeePercent: 1.0,
-};
-
 export default function FeesConfigTab() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [redeeming, setRedeeming] = useState(false);
+  const [feeRevenue, setFeeRevenue] = useState<number | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const [fees, setFees] = useState<FeeState>(DEFAULT_FEES);
+  const [fees, setFees] = useState<FeeState>({
+    minWithdrawalUsd: "",
+    withdrawalFeePercent: "",
+    currenciesFeePercent: "",
+    itemsFeePercent: "",
+    accountsFeePercent: "",
+    giftCardsFeePercent: "",
+    p2pEscrowFeePercent: "",
+  });
 
   const fetchFees = async () => {
     setLoading(true);
+    setMessage(null);
     try {
       const res = await fetch("/api/admin/fees");
       if (res.ok) {
         const data = await res.json();
         if (data.success && data.fees) {
           setFees({
-            minWithdrawalUsd: data.fees.minWithdrawalUsd ?? DEFAULT_FEES.minWithdrawalUsd,
-            withdrawalFeePercent: data.fees.withdrawalFeePercent ?? DEFAULT_FEES.withdrawalFeePercent,
-            currenciesFeePercent: data.fees.currenciesFeePercent ?? DEFAULT_FEES.currenciesFeePercent,
-            itemsFeePercent: data.fees.itemsFeePercent ?? DEFAULT_FEES.itemsFeePercent,
-            accountsFeePercent: data.fees.accountsFeePercent ?? DEFAULT_FEES.accountsFeePercent,
-            giftCardsFeePercent: data.fees.giftCardsFeePercent ?? DEFAULT_FEES.giftCardsFeePercent,
-            p2pEscrowFeePercent: data.fees.p2pEscrowFeePercent ?? DEFAULT_FEES.p2pEscrowFeePercent,
+            minWithdrawalUsd: data.fees.minWithdrawalUsd ?? 0,
+            withdrawalFeePercent: data.fees.withdrawalFeePercent ?? 0,
+            currenciesFeePercent: data.fees.currenciesFeePercent ?? 0,
+            itemsFeePercent: data.fees.itemsFeePercent ?? 0,
+            accountsFeePercent: data.fees.accountsFeePercent ?? 0,
+            giftCardsFeePercent: data.fees.giftCardsFeePercent ?? 0,
+            p2pEscrowFeePercent: data.fees.p2pEscrowFeePercent ?? 0,
           });
+          setFeeRevenue(data.feeRevenueUsd ?? 0);
+        } else {
+          setMessage({ type: "error", text: data.message || "Error al procesar la respuesta." });
         }
       } else {
         setMessage({ type: "error", text: "No se pudo cargar la configuración de tarifas." });
       }
     } catch {
-      setMessage({ type: "error", text: "Error de conexión al cargar tarifas." });
+      setMessage({ type: "error", text: "Error de conexión con el servidor." });
     } finally {
       setLoading(false);
     }
@@ -118,17 +124,35 @@ export default function FeesConfigTab() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="bg-gray-900/60 border border-purple-900/40 p-8 rounded-2xl flex items-center justify-center gap-3 text-xs text-purple-300 backdrop-blur">
-        <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
-        <span>Cargando parámetros globales de tarifas...</span>
-      </div>
-    );
-  }
+  const handleRedeemFeeRevenue = async () => {
+    if (feeRevenue === null || feeRevenue <= 0) return;
+
+    setRedeeming(true);
+    setMessage(null);
+
+    try {
+      const res = await fetch("/api/admin/fees", { method: "POST" });
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        setFeeRevenue(0);
+        setMessage({
+          type: "success",
+          text: data.message || "¡Ganancias acreditadas exitosamente a tu cuenta Founder!",
+        });
+      } else {
+        setMessage({ type: "error", text: data.message || "No se pudo procesar el canje de comisiones." });
+      }
+    } catch {
+      setMessage({ type: "error", text: "Error de red al intentar redimir las ganancias." });
+    } finally {
+      setRedeeming(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
+      {/* Encabezado Superior */}
       <div className="bg-gray-900/60 border border-purple-900/50 p-6 rounded-2xl backdrop-blur space-y-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -139,15 +163,64 @@ export default function FeesConfigTab() {
           </div>
           <button
             onClick={fetchFees}
-            className="p-2 text-gray-400 hover:text-white bg-gray-800/60 rounded-xl border border-gray-700 transition"
+            disabled={loading}
+            className="p-2 text-gray-400 hover:text-white bg-gray-800/60 rounded-xl border border-gray-700 transition disabled:opacity-50 cursor-pointer"
             title="Recargar Tarifas"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
         </div>
         <p className="text-xs text-gray-400">
           Modifica los parámetros de cobro del protocolo. Todos los balances internos se mantienen en USD, y las reglas de retiro aplican por igual si el usuario elige cobrar en USDT o USDC.
         </p>
+      </div>
+
+      {/* Sección Fee Revenue (Ganancias Acumuladas del Propietario) */}
+      <div className="bg-gray-900/80 border border-purple-900/60 p-5 rounded-2xl backdrop-blur shadow-xl space-y-4">
+        <div className="flex items-center border-b border-purple-900/40 pb-3">
+          <div className="flex items-center gap-2">
+            <PiggyBank className="w-5 h-5 text-amber-400" />
+            <h3 className="text-xs font-bold text-purple-200 uppercase tracking-wider">
+              Fee Revenue — Ganancias por Comisiones
+            </h3>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-950/80 border border-purple-900/30 p-4 rounded-xl">
+          <div>
+            <p className="text-[11px] text-gray-400">Comisiones acumuladas en el Ledger por retiros y operaciones P2P:</p>
+            {loading || feeRevenue === null ? (
+              <div className="h-8 w-36 bg-gray-800/80 animate-pulse rounded-lg mt-1"></div>
+            ) : (
+              <p className="text-2xl font-mono font-bold text-amber-400 mt-1">
+                ${feeRevenue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-xs text-gray-400">USD</span>
+              </p>
+            )}
+          </div>
+
+          <button
+            onClick={handleRedeemFeeRevenue}
+            disabled={loading || redeeming || feeRevenue === null || feeRevenue <= 0}
+            className="flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition shadow-lg shadow-amber-600/20 shrink-0 cursor-pointer"
+          >
+            {redeeming ? (
+              <>
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                <span>Procesando Canje...</span>
+              </>
+            ) : feeRevenue === null || feeRevenue <= 0 ? (
+              <>
+                <Sparkles className="w-4 h-4" />
+                <span>Sin Ganancias Pendientes</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-4 h-4" />
+                <span>Canjear y Saldar a Cuenta Founder</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {message && (
@@ -167,21 +240,19 @@ export default function FeesConfigTab() {
         </div>
       )}
 
+      {/* Formulario Principal de Configuración */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Parámetros de Retiro */}
         <div className="bg-gray-900/60 border border-gray-800 p-5 rounded-2xl space-y-4 backdrop-blur md:col-span-2">
-          <div className="flex items-center justify-between border-b border-gray-800 pb-3">
+          <div className="flex items-center border-b border-gray-800 pb-3">
             <div className="flex items-center gap-2">
               <ArrowUpRight className="w-4 h-4 text-emerald-400" />
               <h3 className="text-xs font-bold text-white uppercase tracking-wider">
                 Reglas y Comisiones de Salida / Retiro (USDT / USDC)
               </h3>
             </div>
-            <span className="text-[10px] font-mono bg-emerald-950 text-emerald-400 border border-emerald-800/80 px-2 py-0.5 rounded-full">
-              Retiro Crypto
-            </span>
           </div>
-          
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Campo 1: Retiro Mínimo */}
             <div className="bg-gray-950 border border-gray-800/80 p-4 rounded-xl space-y-2">
@@ -193,20 +264,26 @@ export default function FeesConfigTab() {
                 Monto mínimo en USD que un usuario debe solicitar para procesar un retiro.
               </p>
               <div className="relative pt-1">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs font-mono">
-                  $
-                </span>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={fees.minWithdrawalUsd ?? ""}
-                  onChange={(e) => handleChange("minWithdrawalUsd", e.target.value)}
-                  className="w-full bg-gray-900 border border-gray-700 rounded-xl pl-7 pr-12 py-2 text-xs font-mono text-emerald-400 font-bold focus:outline-none focus:border-emerald-500"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-[10px] font-mono">
-                  USD
-                </span>
+                {loading ? (
+                  <div className="h-9 w-full bg-gray-900/90 animate-pulse rounded-xl border border-gray-800"></div>
+                ) : (
+                  <>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs font-mono">
+                      $
+                    </span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={fees.minWithdrawalUsd}
+                      onChange={(e) => handleChange("minWithdrawalUsd", e.target.value)}
+                      className="w-full bg-gray-900 border border-gray-700 rounded-xl pl-7 pr-12 py-2 text-xs font-mono text-emerald-400 font-bold focus:outline-none focus:border-emerald-500"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-[10px] font-mono">
+                      USD
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -220,15 +297,21 @@ export default function FeesConfigTab() {
                 Porcentaje que se deducirá del monto total solicitado al retirar hacia la red.
               </p>
               <div className="relative pt-1">
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={fees.withdrawalFeePercent ?? ""}
-                  onChange={(e) => handleChange("withdrawalFeePercent", e.target.value)}
-                  className="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-xs font-mono text-emerald-400 font-bold focus:outline-none focus:border-emerald-500"
-                />
-                <Percent className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                {loading ? (
+                  <div className="h-9 w-full bg-gray-900/90 animate-pulse rounded-xl border border-gray-800"></div>
+                ) : (
+                  <>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={fees.withdrawalFeePercent}
+                      onChange={(e) => handleChange("withdrawalFeePercent", e.target.value)}
+                      className="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-xs font-mono text-emerald-400 font-bold focus:outline-none focus:border-emerald-500"
+                    />
+                    <Percent className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -249,15 +332,21 @@ export default function FeesConfigTab() {
                 Monedas & Divisas (Currencies)
               </label>
               <div className="relative">
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={fees.currenciesFeePercent ?? ""}
-                  onChange={(e) => handleChange("currenciesFeePercent", e.target.value)}
-                  className="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs font-mono text-amber-300 focus:outline-none focus:border-amber-500"
-                />
-                <Percent className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                {loading ? (
+                  <div className="h-9 w-full bg-gray-950 animate-pulse rounded-xl border border-gray-800"></div>
+                ) : (
+                  <>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={fees.currenciesFeePercent}
+                      onChange={(e) => handleChange("currenciesFeePercent", e.target.value)}
+                      className="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs font-mono text-amber-300 focus:outline-none focus:border-amber-500"
+                    />
+                    <Percent className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                  </>
+                )}
               </div>
             </div>
 
@@ -266,15 +355,21 @@ export default function FeesConfigTab() {
                 Items & Objetos Digitales
               </label>
               <div className="relative">
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={fees.itemsFeePercent ?? ""}
-                  onChange={(e) => handleChange("itemsFeePercent", e.target.value)}
-                  className="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs font-mono text-amber-300 focus:outline-none focus:border-amber-500"
-                />
-                <Percent className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                {loading ? (
+                  <div className="h-9 w-full bg-gray-950 animate-pulse rounded-xl border border-gray-800"></div>
+                ) : (
+                  <>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={fees.itemsFeePercent}
+                      onChange={(e) => handleChange("itemsFeePercent", e.target.value)}
+                      className="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs font-mono text-amber-300 focus:outline-none focus:border-amber-500"
+                    />
+                    <Percent className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                  </>
+                )}
               </div>
             </div>
 
@@ -283,15 +378,21 @@ export default function FeesConfigTab() {
                 Cuentas de Juego & Perfiles
               </label>
               <div className="relative">
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={fees.accountsFeePercent ?? ""}
-                  onChange={(e) => handleChange("accountsFeePercent", e.target.value)}
-                  className="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs font-mono text-amber-300 focus:outline-none focus:border-amber-500"
-                />
-                <Percent className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                {loading ? (
+                  <div className="h-9 w-full bg-gray-950 animate-pulse rounded-xl border border-gray-800"></div>
+                ) : (
+                  <>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={fees.accountsFeePercent}
+                      onChange={(e) => handleChange("accountsFeePercent", e.target.value)}
+                      className="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs font-mono text-amber-300 focus:outline-none focus:border-amber-500"
+                    />
+                    <Percent className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -312,15 +413,21 @@ export default function FeesConfigTab() {
                 Gift Cards & Tarjetas de Regalo
               </label>
               <div className="relative">
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={fees.giftCardsFeePercent ?? ""}
-                  onChange={(e) => handleChange("giftCardsFeePercent", e.target.value)}
-                  className="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500"
-                />
-                <Percent className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                {loading ? (
+                  <div className="h-9 w-full bg-gray-950 animate-pulse rounded-xl border border-gray-800"></div>
+                ) : (
+                  <>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={fees.giftCardsFeePercent}
+                      onChange={(e) => handleChange("giftCardsFeePercent", e.target.value)}
+                      className="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500"
+                    />
+                    <Percent className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                  </>
+                )}
               </div>
             </div>
 
@@ -329,15 +436,21 @@ export default function FeesConfigTab() {
                 Comisión Base Trato Directo Escrow P2P
               </label>
               <div className="relative">
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={fees.p2pEscrowFeePercent ?? ""}
-                  onChange={(e) => handleChange("p2pEscrowFeePercent", e.target.value)}
-                  className="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500"
-                />
-                <Percent className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                {loading ? (
+                  <div className="h-9 w-full bg-gray-950 animate-pulse rounded-xl border border-gray-800"></div>
+                ) : (
+                  <>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={fees.p2pEscrowFeePercent}
+                      onChange={(e) => handleChange("p2pEscrowFeePercent", e.target.value)}
+                      className="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500"
+                    />
+                    <Percent className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -347,8 +460,8 @@ export default function FeesConfigTab() {
       <div className="flex justify-end pt-2">
         <button
           onClick={handleSave}
-          disabled={saving}
-          className="flex items-center gap-2 px-6 py-2.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition shadow-lg shadow-purple-600/20"
+          disabled={loading || saving}
+          className="flex items-center gap-2 px-6 py-2.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition shadow-lg shadow-purple-600/20 cursor-pointer"
         >
           {saving ? (
             <RefreshCw className="w-4 h-4 animate-spin" />

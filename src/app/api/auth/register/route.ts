@@ -86,20 +86,22 @@ export async function POST(request: Request) {
     }
 
     const hashedPassword = await bcrypt.hash(password, 12);
-    
+
     // Obtención del índice del último usuario para derivar wallet secuencial
     const lastUser = await User.findOne({}, { depositIndex: 1 }).sort({ depositIndex: -1 }).lean();
     const depositIndex = lastUser && typeof lastUser.depositIndex === "number" ? lastUser.depositIndex + 1 : 0;
 
-    const xpub = process.env.MASTER_XPUB || "";
+    const xpub = process.env.NEXT_PUBLIC_MASTER_XPUB || process.env.MASTER_XPUB || "";
     let depositAddress = "";
 
     if (xpub) {
       try {
         depositAddress = deriveUserDepositAddress(xpub, depositIndex);
-      } catch (err) {
-        console.error("Error al derivar dirección en registro:", err);
+      } catch (err: any) {
+        console.error("Error al derivar dirección en registro:", err.message);
       }
+    } else {
+      console.warn("ADVERTENCIA: No hay xPub configurada en las variables de entorno.");
     }
 
     const newDbUser = await User.create({
@@ -115,11 +117,13 @@ export async function POST(request: Request) {
       depositAddress,
     });
 
-    // Registrar automáticamente la wallet en Alchemy
+    // Registrar la dirección en Alchemy sin bloquear el registro si llega a fallar la API externa
     if (depositAddress) {
-      addWalletToAlchemyWebhook(depositAddress).catch((err) =>
-        console.error("[Alchemy] Error al registrar wallet en registro:", err.message)
-      );
+      try {
+        await addWalletToAlchemyWebhook(depositAddress);
+      } catch (alchemyErr: any) {
+        console.error("[Alchemy Error no bloqueante]:", alchemyErr.message);
+      }
     }
 
     return NextResponse.json(
@@ -127,6 +131,7 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (error: any) {
+    console.error("Error crítico en /api/auth/register:", error);
     return NextResponse.json(
       { error: "Error interno del servidor", details: error.message },
       { status: 500 }
