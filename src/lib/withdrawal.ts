@@ -36,7 +36,7 @@ export async function processWithdrawal({
     throw new Error("El monto a retirar debe ser mayor a la comisión cobrada.");
   }
 
-  // 1. Intentar validar contabilidad si existe ledger
+  // 1. Validar contabilidad si existe la cuenta de usuario
   try {
     const userAccount = await getOrCreateAccount(currency, "USER_BALANCE", userId);
     if (userAccount && userAccount.balance) {
@@ -61,7 +61,7 @@ export async function processWithdrawal({
     const tx = await tokenContract.transfer(toAddress, parsedNetAmount);
     const receipt = await tx.wait();
 
-    // 3. REGISTRAR OBLIGATORIAMENTE EN LA COLECCIÓN 'transactions'
+    // 3. Registrar en la colección 'transactions'
     const newTx = await Transaction.create({
       userId,
       type: "WITHDRAWAL",
@@ -76,20 +76,39 @@ export async function processWithdrawal({
 
     console.log(`[Withdrawal] Transacción registrada con éxito en DB ID: ${newTx._id}`);
 
-    // 4. Intentar asentar en Ledger
+    // 4. Asentar en Ledger (Partida Doble)
     try {
       const userAccount = await getOrCreateAccount(currency, "USER_BALANCE", userId);
       const treasuryAccount = await getOrCreateAccount(currency, "BLOCKCHAIN_GATEWAY");
-      
+      const feeRevenueAccount = await getOrCreateAccount(currency, "FEE_REVENUE");
+
+      if (!userAccount || !treasuryAccount || !feeRevenueAccount) {
+        throw new Error("No se pudieron obtener o crear las cuentas contables requeridas.");
+      }
+
+      // A) Salida On-Chain a la dirección del usuario
       await recordDoubleEntryTransaction({
         transactionId: receipt.hash,
         type: "WITHDRAWAL",
         currency,
-        amount: amount.toString(),
+        amount: netAmountOnChain.toString(),
         fromAccountId: userAccount._id,
         toAccountId: treasuryAccount._id,
-        description: `Retiro BEP20 a ${toAddress}`,
+        description: `Retiro BEP20 neto a ${toAddress}`,
       });
+
+      // B) Asiento de la comisión cobrada directamente en FEE_REVENUE
+      if (feeAmount > 0) {
+        await recordDoubleEntryTransaction({
+          transactionId: `${receipt.hash}-FEE`,
+          type: "FEE",
+          currency,
+          amount: feeAmount.toString(),
+          fromAccountId: userAccount._id,
+          toAccountId: feeRevenueAccount._id,
+          description: `Comisión de retiro BEP20 (${currency})`,
+        });
+      }
     } catch (ledgerErr) {
       console.error("[Withdrawal] No se pudo guardar en Ledger pero la TX y BD fueron actualizadas:", ledgerErr);
     }

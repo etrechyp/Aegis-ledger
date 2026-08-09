@@ -35,6 +35,7 @@ export async function getOrCreateAccount(
   const isSystemAccount =
     accountType.includes("GATEWAY") ||
     accountType.includes("SYSTEM") ||
+    accountType.includes("REVENUE") ||
     accountType.includes("HOT_WALLET");
   const initialBalance = isSystemAccount ? "1000000000.00" : "0.00";
 
