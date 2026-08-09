@@ -25,7 +25,7 @@ async function runSweeperProcess(ignoreThreshold = false) {
     try {
       const userPrivateKey = deriveUserPrivateKey(user.depositIndex);
 
-      const sweptTokens = await sweepUserWallet({
+      const tokenStatusList = await sweepUserWallet({
         depositWalletPrivateKey: userPrivateKey,
         treasuryWalletAddress: treasuryWallet,
         gasPayerPrivateKey,
@@ -35,16 +35,22 @@ async function runSweeperProcess(ignoreThreshold = false) {
         ignoreThreshold,
       });
 
-      if (sweptTokens.length > 0) {
-        sweepResults.push({
-          userId: user._id,
-          username: user.username,
-          depositAddress: user.depositAddress,
-          sweptTokens,
-        });
-      }
+      const sweptTokens = tokenStatusList.filter((t) => t.swept);
+
+      sweepResults.push({
+        userId: user._id,
+        username: user.username,
+        depositAddress: user.depositAddress,
+        tokenStatuses: tokenStatusList,
+        swept: sweptTokens.length > 0,
+      });
     } catch (err: any) {
       console.error(`[Cron Sweeper Error] User ${user._id} (${user.username}):`, err.message);
+      sweepResults.push({
+        userId: user._id,
+        username: user.username,
+        error: err.message,
+      });
     }
   }
 
@@ -60,9 +66,12 @@ export async function GET(req: Request) {
   try {
     await dbConnect();
     const results = await runSweeperProcess(false);
+    const totalSwept = results.filter((r) => r.swept).length;
+
     return NextResponse.json({
       success: true,
-      sweptCount: results.length,
+      scannedWallets: results.length,
+      sweptCount: totalSwept,
       details: results,
     });
   } catch (error: any) {
@@ -85,11 +94,13 @@ export async function POST() {
 
     await dbConnect();
     const results = await runSweeperProcess(false);
+    const totalSwept = results.filter((r) => r.swept).length;
 
     return NextResponse.json({
       success: true,
-      message: `Barrido manual (> $1) ejecutado exitosamente. Billeteras procesadas: ${results.length}`,
-      sweptCount: results.length,
+      message: `Barrido ejecuto. Billeteras con barrido efectivo: ${totalSwept} de ${results.length} escaneadas.`,
+      scannedWallets: results.length,
+      sweptCount: totalSwept,
       details: results,
     });
   } catch (error: any) {

@@ -25,12 +25,15 @@ interface SweepSingleTokenParams {
 
 export function getSupportedTokens(): TokenConfig[] {
   const tokens: TokenConfig[] = [];
-  
-  if (process.env.NEXT_PUBLIC_USDT_CONTRACT_ADDRESS) {
-    tokens.push({ symbol: "USDT", address: process.env.NEXT_PUBLIC_USDT_CONTRACT_ADDRESS });
+
+  const usdtAddress = process.env.NEXT_PUBLIC_USDT_CONTRACT_ADDRESS || "0x55d398326f99059fF775485246999027B3197955";
+  const usdcAddress = process.env.NEXT_PUBLIC_USDC_CONTRACT_ADDRESS || "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d";
+
+  if (usdtAddress) {
+    tokens.push({ symbol: "USDT", address: usdtAddress.trim() });
   }
-  if (process.env.NEXT_PUBLIC_USDC_CONTRACT_ADDRESS) {
-    tokens.push({ symbol: "USDC", address: process.env.NEXT_PUBLIC_USDC_CONTRACT_ADDRESS });
+  if (usdcAddress) {
+    tokens.push({ symbol: "USDC", address: usdcAddress.trim() });
   }
 
   return tokens;
@@ -49,20 +52,21 @@ export async function sweepSingleToken({
   const depositWallet = new ethers.Wallet(depositWalletPrivateKey, provider);
   const gasPayerWallet = new ethers.Wallet(gasPayerPrivateKey, provider);
 
-  const tokenContract = new ethers.Contract(tokenContractAddress, ERC20_ABI, depositWallet);
-  
+  const cleanTokenAddress = ethers.getAddress(tokenContractAddress);
+  const tokenContract = new ethers.Contract(cleanTokenAddress, ERC20_ABI, depositWallet);
+
   let decimals = 18;
   let symbol = "TOKEN";
   try {
     decimals = await tokenContract.decimals();
     symbol = await tokenContract.symbol();
-  } catch {
-    // Fallback estándar en caso de RPC estricto
+  } catch (err: any) {
+    console.warn(`[Sweeper Warning] No se pudieron obtener decimales/símbolo para ${cleanTokenAddress}:`, err.message);
   }
 
   const rawBalance = await tokenContract.balanceOf(depositWallet.address);
   if (rawBalance === BigInt(0)) {
-    return { swept: false, symbol, reason: "Balance 0" };
+    return { swept: false, symbol, balance: "0", reason: "Balance 0" };
   }
 
   const formattedBalanceStr = ethers.formatUnits(rawBalance, decimals);
@@ -72,7 +76,8 @@ export async function sweepSingleToken({
     return {
       swept: false,
       symbol,
-      reason: `Balance (${decBalance.toString()} ${symbol}) no supera el umbral mínimo de > ${minThreshold}`,
+      balance: decBalance.toString(),
+      reason: `Balance (${decBalance.toString()} ${symbol}) no supera el umbral mínimo (> ${minThreshold})`,
     };
   }
 
@@ -83,7 +88,8 @@ export async function sweepSingleToken({
 
   let estimatedGasLimit = BigInt(80000);
   try {
-    const estimated = await tokenContract.transfer.estimateGas(treasuryWalletAddress, rawBalance);
+    const cleanTreasury = ethers.getAddress(treasuryWalletAddress);
+    const estimated = await tokenContract.transfer.estimateGas(cleanTreasury, rawBalance);
     estimatedGasLimit = (estimated * BigInt(115)) / BigInt(100);
   } catch (e) {
     console.warn(`[Sweeper] Estimación dinámica falló para ${symbol}, usando límite predeterminado:`, (e as Error).message);
@@ -106,9 +112,10 @@ export async function sweepSingleToken({
   }
 
   // 3. Ejecución del barrido
-  console.log(`[Sweeper] Recolectando ${decBalance.toString()} ${symbol} desde ${depositWallet.address} -> Tesorería (${treasuryWalletAddress})...`);
+  const cleanTreasury = ethers.getAddress(treasuryWalletAddress);
+  console.log(`[Sweeper] Recolectando ${decBalance.toString()} ${symbol} desde ${depositWallet.address} -> Tesorería (${cleanTreasury})...`);
 
-  const sweepTx = await tokenContract.transfer(treasuryWalletAddress, rawBalance, {
+  const sweepTx = await tokenContract.transfer(cleanTreasury, rawBalance, {
     gasLimit: estimatedGasLimit,
     gasPrice: gasPrice,
   });
@@ -156,11 +163,10 @@ export async function sweepUserWallet({
         ignoreThreshold,
       });
 
-      if (res.swept) {
-        results.push(res);
-      }
+      results.push(res);
     } catch (err: any) {
       console.error(`[Sweeper Token Error] ${token.symbol}:`, err.message);
+      results.push({ swept: false, symbol: token.symbol, error: err.message });
     }
   }
 

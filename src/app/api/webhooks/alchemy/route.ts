@@ -5,7 +5,7 @@ import dbConnect from "@/lib/db";
 import User from "@/models/User";
 import Transaction from "@/models/Transaction";
 import { getOrCreateAccount, recordDoubleEntryTransaction } from "@/lib/ledger";
-import { sweepDepositWallet } from "@/lib/sweeper";
+import { sweepSingleToken } from "@/lib/sweeper";
 
 function truncateTo6Decimals(value: number): number {
   return Math.floor(value * 1000000) / 1000000;
@@ -150,13 +150,13 @@ export async function POST(req: Request) {
 
       const userPrivateKey = user.depositPrivateKey || user.depositWalletPrivateKey;
       if (userPrivateKey && treasuryWallet && gasPayerPrivateKey && rpcUrl) {
-        sweepDepositWallet({
+        sweepSingleToken({
           depositWalletPrivateKey: userPrivateKey,
           treasuryWalletAddress: treasuryWallet,
           tokenContractAddress: rawContract,
           gasPayerPrivateKey,
           rpcUrl,
-          minThresholdUsd: 5,
+          minThreshold: 5,
         }).catch(() => {});
       }
     }
