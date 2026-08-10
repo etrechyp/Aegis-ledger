@@ -4,7 +4,7 @@ import { Copy, CheckCircle2, Clock, XCircle } from "lucide-react";
 
 interface Transaction {
   id: string;
-  type: "DEPOSIT" | "WITHDRAWAL";
+  type: "DEPOSIT" | "WITHDRAWAL" | "ESCROW";
   amount: any;
   currency?: string;
   hash?: string;
@@ -38,7 +38,7 @@ function formatFechaUTC(dateString: string): string {
   return `${day}/${month}/${year} ${hours}:${minutes} UTC`;
 }
 
-export default function HistoryTable({ title, transactions, emptyMessage }: HistoryTableProps) {
+export default function HistoryTable({ title, transactions = [], emptyMessage }: HistoryTableProps) {
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
     alert("¡TxHash copiado al portapapeles!");
@@ -74,7 +74,7 @@ export default function HistoryTable({ title, transactions, emptyMessage }: Hist
         </span>
       </div>
 
-      {transactions.length === 0 ? (
+      {!transactions || transactions.length === 0 ? (
         <p className="text-gray-500 text-xs py-6 text-center">{emptyMessage}</p>
       ) : (
         <div className="overflow-x-auto">
@@ -91,14 +91,13 @@ export default function HistoryTable({ title, transactions, emptyMessage }: Hist
             </thead>
             <tbody className="divide-y divide-gray-800/60">
               {transactions.map((tx) => {
-                const normalizedStatus = String(tx.status).toLowerCase();
+                const normalizedStatus = String(tx.status || "").toLowerCase();
                 const isCompleted = normalizedStatus === "completed" || normalizedStatus === "confirmed";
                 const isFailed = normalizedStatus === "failed";
                 const displayAmount = formatAmount(tx.amount);
-                
-                // Fuerza la detección de USDT si viene explícito, si es 1.40 o si no viene definido
+
                 const rawCurrency = (tx.currency || "").toUpperCase();
-                const isUsdt = rawCurrency === "USDT" || rawCurrency === "" || displayAmount === "1.40";
+                const isUsdt = rawCurrency === "USDT" || rawCurrency === "";
                 const currencyKey = isUsdt ? "USDT" : rawCurrency;
                 const currencyIcon = CRYPTO_ICONS[currencyKey] || CRYPTO_ICONS.USDT;
 
