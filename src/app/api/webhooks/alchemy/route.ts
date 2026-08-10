@@ -37,7 +37,6 @@ export async function POST(req: Request) {
     const signature = req.headers.get("x-alchemy-signature");
     const signingKey = process.env.ALCHEMY_WEBHOOK_SIGNING_KEY;
 
-    // Validación estricta: Si falta la clave en .env o la firma es inválida, se rechaza.
     if (!signingKey) {
       console.error("[Webhook Error] ALCHEMY_WEBHOOK_SIGNING_KEY no está configurada en las variables de entorno.");
       return NextResponse.json({ error: "Configuración de seguridad incompleta" }, { status: 500 });
@@ -62,15 +61,11 @@ export async function POST(req: Request) {
 
     await dbConnect();
 
+    // Obtener contratos desde el .env
     const usdtContract = (process.env.NEXT_PUBLIC_USDT_CONTRACT_ADDRESS || "").trim().toLowerCase();
     const usdcContract = (process.env.NEXT_PUBLIC_USDC_CONTRACT_ADDRESS || "").trim().toLowerCase();
 
-    const validContracts = [
-      usdtContract,
-      usdcContract,
-      "0x337610d27c682e347c9cd60bd4b3b107c9d34ddd",
-      "0x64544969ed7ebf5f083679233325356ebe738930"
-    ].filter(Boolean);
+    const validContracts = [usdtContract, usdcContract].filter(Boolean);
 
     const rpcUrl = process.env.BSC_RPC_URL;
     const treasuryWallet = process.env.TREASURY_WALLET_ADDRESS;
@@ -83,12 +78,14 @@ export async function POST(req: Request) {
         ""
       ).trim().toLowerCase();
 
+      // Si el contrato recibido no está en el .env, ignorar
       if (rawContract && validContracts.length > 0 && !validContracts.includes(rawContract)) {
         continue;
       }
 
+      // Evaluar la moneda contra las variables de entorno
       let currency: "USDT" | "USDC" = "USDT";
-      if (rawContract === usdcContract || rawContract === "0x337610d27c682e347c9cd60bd4b3b107c9d34ddd") {
+      if (usdcContract && rawContract === usdcContract) {
         currency = "USDC";
       }
 

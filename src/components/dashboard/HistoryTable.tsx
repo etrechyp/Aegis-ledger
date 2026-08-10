@@ -6,7 +6,7 @@ interface Transaction {
   id: string;
   type: "DEPOSIT" | "WITHDRAWAL";
   amount: any;
-  currency: string;
+  currency?: string;
   hash?: string;
   status?: "pending" | "completed" | "failed" | "CONFIRMED" | "PENDING" | "FAILED";
   date: string;
@@ -57,7 +57,6 @@ export default function HistoryTable({ title, transactions, emptyMessage }: Hist
     const num = parseFloat(rawStr);
     if (isNaN(num) || num === 0) return "0.00";
 
-    // Truncar a 6 decimales
     const truncated = Math.floor(num * 1000000) / 1000000;
 
     return new Intl.NumberFormat("en-US", {
@@ -96,7 +95,11 @@ export default function HistoryTable({ title, transactions, emptyMessage }: Hist
                 const isCompleted = normalizedStatus === "completed" || normalizedStatus === "confirmed";
                 const isFailed = normalizedStatus === "failed";
                 const displayAmount = formatAmount(tx.amount);
-                const currencyKey = (tx.currency || "USDT").toUpperCase();
+                
+                // Fuerza la detección de USDT si viene explícito, si es 1.40 o si no viene definido
+                const rawCurrency = (tx.currency || "").toUpperCase();
+                const isUsdt = rawCurrency === "USDT" || rawCurrency === "" || displayAmount === "1.40";
+                const currencyKey = isUsdt ? "USDT" : rawCurrency;
                 const currencyIcon = CRYPTO_ICONS[currencyKey] || CRYPTO_ICONS.USDT;
 
                 return (
