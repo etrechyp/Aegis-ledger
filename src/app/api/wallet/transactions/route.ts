@@ -27,7 +27,6 @@ export async function GET(req: Request) {
     const formattedTx = transactions
       .filter((tx) => {
         const amt = Number(tx.amount || 0);
-        // Filtrar micro-transacciones/dust (menores a $0.001 USD)
         return amt >= 0.001;
       })
       .map((tx) => {
@@ -47,6 +46,7 @@ export async function GET(req: Request) {
           type: mappedType,
           currency: tx.currency || "USDT",
           amount: tx.amount ? tx.amount.toString() : "0.00",
+          fee: tx.fee ? tx.fee.toString() : "0.00",
           hash: tx.txHash || tx.hash || null,
           status: mappedStatus,
           date: tx.createdAt ? new Date(tx.createdAt).toISOString() : new Date().toISOString(),

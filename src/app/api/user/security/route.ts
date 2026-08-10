@@ -5,7 +5,6 @@ import bcrypt from "bcryptjs";
 import QRCode from "qrcode";
 import crypto from "crypto";
 
-// Generador Base32 Nativo compatible con Google Authenticator / Authy
 function generateBase32Secret(length = 16) {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   const bytes = crypto.randomBytes(length);
@@ -16,45 +15,53 @@ function generateBase32Secret(length = 16) {
   return secret;
 }
 
-// Verificador TOTP RFC 6238 Nativo (sin librerías externas)
-function verifyTOTP(token: string, secret: string) {
-  if (!token || token.length !== 6) return false;
-
-  // Decodificar Base32 a Buffer
+function base32ToBuffer(base32: string): Buffer {
+  const cleanBase32 = base32.toUpperCase().replace(/=+$/, "").replace(/[^A-Z2-7]/g, "");
   const base32Chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
   let bits = "";
-  for (let i = 0; i < secret.length; i++) {
-    const val = base32Chars.indexOf(secret[i].toUpperCase());
-    if (val === -1) continue;
-    bits += val.toString(2).padStart(5, "0");
+  for (let i = 0; i < cleanBase32.length; i++) {
+    const val = base32Chars.indexOf(cleanBase32[i]);
+    if (val !== -1) {
+      bits += val.toString(2).padStart(5, "0");
+    }
   }
 
   const bytes = [];
   for (let i = 0; i + 8 <= bits.length; i += 8) {
-    bytes.push(parseInt(bits.substr(i, 8), 2));
+    bytes.push(parseInt(bits.substring(i, i + 8), 2));
   }
-  const key = Buffer.from(bytes);
+  return Buffer.from(bytes);
+}
 
-  // Calcular intervalo de tiempo (30s)
-  const epoch = Math.floor(Date.now() / 1000);
-  const timeStep = 30;
+function verifyTOTP(token: string, secret: string): boolean {
+  if (!token || token.length !== 6 || !/^\d+$/.test(token)) return false;
 
-  // Probar ventana actual, anterior y posterior (-1, 0, +1) para tolerar despasamientos de reloj
-  for (let errorWindow = -1; errorWindow <= 1; errorWindow++) {
-    const counter = Math.floor(epoch / timeStep) + errorWindow;
-    const buf = Buffer.alloc(8);
-    buf.writeBigInt64BE(BigInt(counter), 0);
+  try {
+    const key = base32ToBuffer(secret);
+    if (key.length === 0) return false;
 
-    const hmac = crypto.createHmac("sha1", key).update(buf).digest();
-    const offset = hmac[hmac.length - 1] & 0xf;
-    const code =
-      ((hmac[offset] & 0x7f) << 24) |
-      ((hmac[offset + 1] & 0xff) << 16) |
-      ((hmac[offset + 2] & 0xff) << 8) |
-      (hmac[offset + 3] & 0xff);
+    const epoch = Math.floor(Date.now() / 1000);
+    const timeStep = 30;
 
-    const generatedToken = (code % 1000000).toString().padStart(6, "0");
-    if (generatedToken === token) return true;
+    for (let errorWindow = -1; errorWindow <= 1; errorWindow++) {
+      const counter = Math.floor(epoch / timeStep) + errorWindow;
+      const buf = Buffer.alloc(8);
+      buf.writeBigInt64BE(BigInt(counter), 0);
+
+      const hmac = crypto.createHmac("sha1", key).update(buf).digest();
+      const offset = hmac[hmac.length - 1] & 0xf;
+      const code =
+        ((hmac[offset] & 0x7f) << 24) |
+        ((hmac[offset + 1] & 0xff) << 16) |
+        ((hmac[offset + 2] & 0xff) << 8) |
+        (hmac[offset + 3] & 0xff);
+
+      const generatedToken = (code % 1000000).toString().padStart(6, "0");
+      if (generatedToken === token) return true;
+    }
+  } catch (e) {
+    return false;
   }
 
   return false;
@@ -76,7 +83,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: "Usuario no encontrado" }, { status: 404 });
     }
 
-    // ACCIÓN 1: CAMBIO DE CONTRASEÑA
     if (action === "change-password") {
       if (!currentPassword || !newPassword) {
         return NextResponse.json(
@@ -110,7 +116,6 @@ export async function POST(req: Request) {
       });
     }
 
-    // ACCIÓN 2: SETUP DE 2FA (QR & SECRET BASE32)
     if (action === "setup-2fa") {
       let secret = user.twoFactorSecret;
       const base32Regex = /^[A-Z2-7]+$/;
@@ -121,7 +126,7 @@ export async function POST(req: Request) {
         await user.save();
       }
 
-      const otpauthUrl = `otpauth://totp/AegisLedger:${user.email}?secret=${secret}&issuer=AegisLedger`;
+      const otpauthUrl = `otpauth://totp/AegisLedger:${encodeURIComponent(user.email)}?secret=${secret}&issuer=AegisLedger`;
       const qrCodeUrl = await QRCode.toDataURL(otpauthUrl);
 
       return NextResponse.json({
@@ -132,7 +137,6 @@ export async function POST(req: Request) {
       });
     }
 
-    // ACCIÓN 3: VERIFICAR Y ACTIVAR 2FA
     if (action === "verify-2fa") {
       if (!user.twoFactorSecret) {
         return NextResponse.json(
@@ -160,7 +164,6 @@ export async function POST(req: Request) {
       });
     }
 
-    // ACCIÓN 4: DESACTIVAR 2FA
     if (action === "disable-2fa") {
       user.twoFactorEnabled = false;
       user.twoFactorSecret = undefined;

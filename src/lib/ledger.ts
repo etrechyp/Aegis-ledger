@@ -4,7 +4,8 @@ import { LedgerAccount, JournalEntry } from "@/models/Ledger";
 
 export function toDecimal128(val: string | number | Big): mongoose.Types.Decimal128 {
   const b = new Big(val);
-  return mongoose.Types.Decimal128.fromString(b.toFixed(2));
+  // Guardar con hasta 8 decimales para evitar pérdidas de precisión en comisiones
+  return mongoose.Types.Decimal128.fromString(b.toFixed(8));
 }
 
 export function parseDecimal128(val: mongoose.Types.Decimal128 | string): Big {
@@ -32,12 +33,8 @@ export async function getOrCreateAccount(
     query.userId = normalizedUserId;
   }
 
-  const isSystemAccount =
-    accountType.includes("GATEWAY") ||
-    accountType.includes("SYSTEM") ||
-    accountType.includes("REVENUE") ||
-    accountType.includes("HOT_WALLET");
-  const initialBalance = isSystemAccount ? "1000000000.00" : "0.00";
+  // Las cuentas de sistema deben inicializarse estrictamente en 0.00
+  const initialBalance = "0.00000000";
 
   let account = await LedgerAccount.findOne(query).session(session || null);
   if (!account) {

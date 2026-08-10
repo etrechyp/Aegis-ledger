@@ -18,6 +18,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       credentials: {
         email: { label: "Email/Username", type: "text" },
         password: { label: "Password", type: "password" },
+        totpCode: { label: "TOTP Code", type: "text" },
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
@@ -25,11 +26,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
 
         const input = (credentials.email as string).trim().toLowerCase();
-
         const client = await clientPromise;
         const db = client.db();
 
-        // Permite iniciar sesión buscando por Email O por Username
         const user = await db.collection("users").findOne({
           $or: [{ email: input }, { username: input }],
         });
@@ -38,7 +37,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           throw new Error("Usuario no encontrado o método de registro incorrecto");
         }
 
-        // Bloqueo directo si el usuario se encuentra baneado
         if (user.ban?.isBanned) {
           throw new Error("Tu cuenta se encuentra suspendida.");
         }
@@ -61,6 +59,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           role: user.role ?? "user",
           isBanned: user.ban?.isBanned ?? false,
           isKycVerified: user.kyc?.isVerified ?? false,
+          twoFactorEnabled: !!user.twoFactorEnabled,
         };
       },
     }),
@@ -73,8 +72,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.role = (user as any).role;
         token.isBanned = (user as any).isBanned;
         token.isKycVerified = (user as any).isKycVerified;
+        token.twoFactorEnabled = (user as any).twoFactorEnabled;
       }
 
+      // Permite actualizar en caliente desde el cliente mediante update({ twoFactorEnabled: true })
       if (trigger === "update" && session) {
         token = { ...token, ...session };
       }
@@ -88,6 +89,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         (session.user as any).role = token.role;
         (session.user as any).isBanned = token.isBanned;
         (session.user as any).isKycVerified = token.isKycVerified;
+        (session.user as any).twoFactorEnabled = token.twoFactorEnabled;
       }
       return session;
     },
