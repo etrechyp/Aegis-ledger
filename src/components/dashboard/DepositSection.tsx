@@ -7,11 +7,13 @@ import { QrCode, Copy, Check, AlertCircle } from "lucide-react";
 interface DepositSectionProps {
   assignedDepositAddress?: string;
   depositsHistory: any[];
+  showBalance?: boolean;
 }
 
 export default function DepositSection({
   assignedDepositAddress = "",
   depositsHistory = [],
+  showBalance = true,
 }: DepositSectionProps) {
   const [copied, setCopied] = useState(false);
   const [showToast, setShowToast] = useState(false);
@@ -89,7 +91,6 @@ export default function DepositSection({
               </div>
             </div>
 
-            {/* Contenedor optimizado para pantallas estrechas */}
             <div className="bg-gray-950 px-2.5 py-3 sm:px-3.5 rounded-xl border border-gray-800 text-[11px] sm:text-xs text-emerald-400 text-center select-all overflow-hidden">
               {renderHighlightedAddress(assignedDepositAddress)}
             </div>
@@ -127,6 +128,7 @@ export default function DepositSection({
         title="Historial de Depósitos"
         transactions={depositsHistory}
         emptyMessage="No hay depósitos registrados todavía."
+        showBalance={showBalance}
       />
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Eye, EyeOff } from "lucide-react";
 
 interface BalanceItem {
   currency: string;
@@ -12,6 +12,8 @@ interface WalletSummaryProps {
   balances?: BalanceItem[];
   isLoading?: boolean;
   onRefresh?: () => void;
+  showBalance: boolean;
+  onToggleShowBalance: () => void;
 }
 
 function formatBalance(value: number): string {
@@ -32,6 +34,8 @@ export default function WalletSummary({
   balances = [],
   isLoading = false,
   onRefresh,
+  showBalance,
+  onToggleShowBalance,
 }: WalletSummaryProps) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -41,24 +45,45 @@ export default function WalletSummary({
           <p className="text-xs text-gray-400 font-semibold uppercase tracking-wider">
             Saldo Total Estimado
           </p>
-          {onRefresh && (
+          <div className="flex items-center gap-1.5">
+            {/* 1. Botón Refresh primero */}
+            {onRefresh && (
+              <button
+                onClick={onRefresh}
+                disabled={isLoading}
+                className="p-1.5 text-gray-400 hover:text-white bg-gray-800/60 hover:bg-gray-800 rounded-lg border border-gray-700/60 transition cursor-pointer disabled:opacity-50"
+                title="Recargar balance"
+                aria-label="Recargar balance"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${
+                    isLoading ? "animate-spin text-purple-400" : ""
+                  }`}
+                />
+              </button>
+            )}
+
+            {/* 2. Botón Ocultar Saldo segundo */}
             <button
-              onClick={onRefresh}
-              disabled={isLoading}
-              className="p-1.5 text-gray-400 hover:text-white bg-gray-800/60 hover:bg-gray-800 rounded-lg border border-gray-700/60 transition cursor-pointer disabled:opacity-50"
-              title="Recargar balance"
-              aria-label="Recargar balance"
+              onClick={onToggleShowBalance}
+              className="p-1.5 text-gray-400 hover:text-white bg-gray-800/60 hover:bg-gray-800 rounded-lg border border-gray-700/60 transition cursor-pointer"
+              title={showBalance ? "Ocultar saldo" : "Mostrar saldo"}
+              aria-label={showBalance ? "Ocultar saldo" : "Mostrar saldo"}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-purple-400" : ""}`} />
+              {showBalance ? (
+                <EyeOff className="w-3.5 h-3.5 text-gray-400 hover:text-white" />
+              ) : (
+                <Eye className="w-3.5 h-3.5 text-gray-400 hover:text-white" />
+              )}
             </button>
-          )}
+          </div>
         </div>
 
         {isLoading ? (
           <div className="h-8 w-36 bg-gray-800 animate-pulse rounded-lg mt-1"></div>
         ) : (
           <p className="text-2xl font-mono font-bold text-emerald-400">
-            ${formatBalance(totalBalance)}{" "}
+            {showBalance ? `$${formatBalance(totalBalance)}` : "••••••••"}{" "}
             <span className="text-sm text-emerald-500 font-normal">USD</span>
           </p>
         )}
@@ -76,7 +101,8 @@ export default function WalletSummary({
           <div className="h-8 w-36 bg-gray-800 animate-pulse rounded-lg mt-1"></div>
         ) : (
           <p className="text-2xl font-mono font-bold text-amber-400">
-            $0.00 <span className="text-sm text-amber-500 font-normal">USD</span>
+            {showBalance ? "$0.00" : "••••••••"}{" "}
+            <span className="text-sm text-amber-500 font-normal">USD</span>
           </p>
         )}
         <p className="text-[10px] text-gray-500">

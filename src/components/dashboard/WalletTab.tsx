@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import WalletSummary from "./WalletSummary";
 import DepositSection from "./DepositSection";
 import WithdrawSection from "./WithdrawSection";
@@ -19,6 +19,7 @@ interface WalletTabProps {
   userId: string;
   fetchData: () => void;
   isLoading?: boolean;
+  initialSubTab?: "deposit" | "withdraw";
 }
 
 export default function WalletTab({
@@ -29,8 +30,31 @@ export default function WalletTab({
   userId,
   fetchData,
   isLoading = false,
+  initialSubTab = "deposit",
 }: WalletTabProps) {
-  const [subTab, setSubTab] = useState<"deposit" | "withdraw">("deposit");
+  const [subTab, setSubTab] = useState<"deposit" | "withdraw">(initialSubTab);
+  const [showBalance, setShowBalance] = useState<boolean>(true);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("hide_wallet_balance");
+    if (saved === "true") {
+      setShowBalance(false);
+    }
+  }, []);
+
+  const toggleShowBalance = () => {
+    setShowBalance((prev) => {
+      const next = !prev;
+      localStorage.setItem("hide_wallet_balance", String(!next));
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setSubTab(initialSubTab);
+    }
+  }, [initialSubTab]);
 
   const totalBalance = balances.reduce((acc, curr) => acc + (Number(curr.balance) || 0), 0);
 
@@ -42,6 +66,8 @@ export default function WalletTab({
         balances={balances}
         isLoading={isLoading}
         onRefresh={fetchData}
+        showBalance={showBalance}
+        onToggleShowBalance={toggleShowBalance}
       />
 
       {/* Tabs Depósito / Retiro */}
@@ -75,6 +101,7 @@ export default function WalletTab({
         <DepositSection
           assignedDepositAddress={assignedDepositAddress}
           depositsHistory={depositsHistory}
+          showBalance={showBalance}
         />
       ) : (
         <WithdrawSection
@@ -82,6 +109,7 @@ export default function WalletTab({
           totalBalance={totalBalance}
           withdrawalsHistory={withdrawalsHistory}
           fetchData={fetchData}
+          showBalance={showBalance}
         />
       )}
     </div>

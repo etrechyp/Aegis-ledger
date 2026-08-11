@@ -9,6 +9,7 @@ interface WithdrawSectionProps {
   totalBalance: number;
   withdrawalsHistory: any[];
   fetchData: () => void;
+  showBalance?: boolean;
 }
 
 const CRYPTO_ICONS: Record<string, string> = {
@@ -22,6 +23,7 @@ export default function WithdrawSection({
   totalBalance,
   withdrawalsHistory = [],
   fetchData,
+  showBalance = true,
 }: WithdrawSectionProps) {
   const [currency, setCurrency] = useState<"USDT" | "USDC">("USDT");
   const [network, setNetwork] = useState("BEP20");
@@ -30,17 +32,14 @@ export default function WithdrawSection({
   const [withdrawing, setWithdrawing] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  // Tarifas sin valores por defecto estáticos para permitir Skeletons
   const [minWithdrawal, setMinWithdrawal] = useState<number | null>(null);
   const [withdrawalFeePercent, setWithdrawalFeePercent] = useState<number | null>(null);
   const [treasuryBalance, setTreasuryBalance] = useState<number | null>(null);
   const [loadingFees, setLoadingFees] = useState(true);
 
-  // Dirección guardada en localStorage
   const [savedAddress, setSavedAddress] = useState<string | null>(null);
 
   useEffect(() => {
-    // Cargar última dirección usada desde localStorage
     const lastAddr = localStorage.getItem(`last_withdraw_addr_${userId}`);
     if (lastAddr) {
       setSavedAddress(lastAddr);
@@ -67,7 +66,6 @@ export default function WithdrawSection({
     fetchFees();
   }, [userId]);
 
-  // Consultar balance del Treasury para la moneda seleccionada
   useEffect(() => {
     const fetchTreasuryBalance = async () => {
       try {
@@ -86,9 +84,8 @@ export default function WithdrawSection({
     fetchTreasuryBalance();
   }, [currency]);
 
-  // Límite máximo disponible (El menor entre el saldo del usuario y el del Treasury)
-  const effectiveMaxAmount = treasuryBalance !== null 
-    ? Math.min(totalBalance, treasuryBalance) 
+  const effectiveMaxAmount = treasuryBalance !== null
+    ? Math.min(totalBalance, treasuryBalance)
     : totalBalance;
 
   const handleSetMaxAmount = () => {
@@ -136,7 +133,6 @@ export default function WithdrawSection({
       const data = await res.json();
 
       if (res.ok && data.success) {
-        // Guardar dirección reciente
         localStorage.setItem(`last_withdraw_addr_${userId}`, toAddress);
         setSavedAddress(toAddress);
 
@@ -164,7 +160,6 @@ export default function WithdrawSection({
           </div>
         </div>
 
-        {/* Informes de Retiro Mínimo y Comisión mediante Skeletons */}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
           <div className="flex items-center gap-1.5 text-gray-300">
             <DollarSign className="w-4 h-4 text-amber-400 shrink-0" />
@@ -189,7 +184,6 @@ export default function WithdrawSection({
 
         <form onSubmit={handleWithdraw} className="space-y-4 text-xs pt-1">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Moneda a Recibir */}
             <div>
               <label className="block text-gray-400 mb-1 font-medium">Moneda a Recibir</label>
               <div className="relative flex items-center">
@@ -211,7 +205,6 @@ export default function WithdrawSection({
               </div>
             </div>
 
-            {/* Red de Destino */}
             <div>
               <label className="block text-gray-400 mb-1 font-medium">Red de Destino</label>
               <div className="relative flex items-center">
@@ -277,7 +270,6 @@ export default function WithdrawSection({
               className="w-full bg-gray-950 border border-gray-800 focus:border-emerald-500 rounded-xl p-3 text-white font-mono focus:outline-none transition"
             />
 
-            {/* Tarjeta de Dirección Reciente / Usada */}
             {savedAddress && (
               <div className="mt-2 p-2.5 bg-gray-950/80 border border-gray-800/80 rounded-xl flex items-center justify-between text-[11px]">
                 <div className="flex items-center gap-2 overflow-hidden">
@@ -358,6 +350,7 @@ export default function WithdrawSection({
         title="Historial de Retiros"
         transactions={withdrawalsHistory}
         emptyMessage="No hay retiros registrados todavía."
+        showBalance={showBalance}
       />
     </div>
   );
