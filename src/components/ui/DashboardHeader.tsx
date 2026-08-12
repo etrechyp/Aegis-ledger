@@ -9,6 +9,7 @@ interface DashboardHeaderProps {
   userId: string;
   locale: Locale;
   onLogout: () => void;
+  onGoToDashboard: () => void; // Callback para SPA
   t?: {
     logout?: string;
   };
@@ -18,6 +19,7 @@ export default function DashboardHeader({
   userId,
   locale,
   onLogout,
+  onGoToDashboard,
   t = {},
 }: DashboardHeaderProps) {
   const router = useRouter();
@@ -33,7 +35,13 @@ export default function DashboardHeader({
   return (
     <header className="border-b border-zinc-800 bg-zinc-900/60 backdrop-blur sticky top-0 z-50 px-6 py-4 flex justify-between items-center">
       <div className="flex items-center space-x-3">
-        <LootiaBrand />
+        {/* Cambiamos el Link por un botón para control SPA */}
+        <button
+          onClick={onGoToDashboard}
+          className="flex items-center cursor-pointer hover:opacity-80 transition-opacity bg-transparent border-0 p-0"
+        >
+          <LootiaBrand />
+        </button>
       </div>
 
       <div className="flex items-center space-x-4">

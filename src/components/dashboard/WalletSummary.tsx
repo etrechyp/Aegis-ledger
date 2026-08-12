@@ -18,11 +18,7 @@ interface WalletSummaryProps {
 
 function formatBalance(value: number): string {
   if (isNaN(value) || value === 0) return "0.00";
-
-  // Truncar a 6 decimales sin redondear hacia arriba
   const truncated = Math.floor(value * 1000000) / 1000000;
-
-  // Formatear mostrando min 2 y max 6 decimales
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 6,
@@ -40,13 +36,12 @@ export default function WalletSummary({
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       {/* Card Saldo Disponible */}
-      <div className="bg-gray-900/80 border border-gray-800 p-5 rounded-2xl shadow-2xl backdrop-blur space-y-1">
+      <div className="bg-gray-900/80 border border-gray-800 p-5 rounded-2xl shadow-2xl backdrop-blur space-y-2">
         <div className="flex items-center justify-between">
           <p className="text-xs text-gray-400 font-semibold uppercase tracking-wider">
             Saldo Total Estimado
           </p>
           <div className="flex items-center gap-1.5">
-            {/* 1. Botón Refresh primero */}
             {onRefresh && (
               <button
                 onClick={onRefresh}
@@ -57,13 +52,12 @@ export default function WalletSummary({
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${
-                    isLoading ? "animate-spin text-purple-400" : ""
+                    isLoading ? "animate-spin text-emerald-400" : ""
                   }`}
                 />
               </button>
             )}
 
-            {/* 2. Botón Ocultar Saldo segundo */}
             <button
               onClick={onToggleShowBalance}
               className="p-1.5 text-gray-400 hover:text-white bg-gray-800/60 hover:bg-gray-800 rounded-lg border border-gray-700/60 transition cursor-pointer"
@@ -80,32 +74,32 @@ export default function WalletSummary({
         </div>
 
         {isLoading ? (
-          <div className="h-8 w-36 bg-gray-800 animate-pulse rounded-lg mt-1"></div>
+          <div className="h-9 w-40 bg-gray-800 animate-pulse rounded-xl mt-1"></div>
         ) : (
-          <p className="text-2xl font-mono font-bold text-emerald-400">
-            {showBalance ? `$${formatBalance(totalBalance)}` : "••••••••"}{" "}
-            <span className="text-sm text-emerald-500 font-normal">USD</span>
+          <p className="text-3xl font-mono font-bold text-emerald-400 tracking-tight">
+            {showBalance ? `$${formatBalance(totalBalance)}` : "••••••"}{" "}
+            <span className="text-sm font-normal text-emerald-500/80">USD</span>
           </p>
         )}
-        <p className="text-[10px] text-gray-500">
-          Soporta depósitos en USDT y USDC (BEP20)
+        <p className="text-[11px] text-gray-500 mt-1">
+          Redes Soportadas: USDT / USDC (BEP20)
         </p>
       </div>
 
       {/* Card Escrow */}
-      <div className="bg-gray-900/80 border border-gray-800 p-5 rounded-2xl shadow-2xl backdrop-blur space-y-1">
+      <div className="bg-gray-900/80 border border-gray-800 p-5 rounded-2xl shadow-2xl backdrop-blur space-y-2">
         <p className="text-xs text-gray-400 font-semibold uppercase tracking-wider">
           Saldo Retenido (Escrow)
         </p>
         {isLoading ? (
-          <div className="h-8 w-36 bg-gray-800 animate-pulse rounded-lg mt-1"></div>
+          <div className="h-9 w-40 bg-gray-800 animate-pulse rounded-xl mt-1"></div>
         ) : (
-          <p className="text-2xl font-mono font-bold text-amber-400">
-            {showBalance ? "$0.00" : "••••••••"}{" "}
-            <span className="text-sm text-amber-500 font-normal">USD</span>
+          <p className="text-3xl font-mono font-bold text-amber-400 tracking-tight">
+            {showBalance ? "$0.00" : "••••••"}{" "}
+            <span className="text-sm font-normal text-amber-500/80">USD</span>
           </p>
         )}
-        <p className="text-[10px] text-gray-500">
+        <p className="text-[11px] text-gray-500 mt-1">
           Fondos en operaciones o disputas activas
         </p>
       </div>

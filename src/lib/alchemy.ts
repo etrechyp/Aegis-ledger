@@ -12,9 +12,15 @@ export async function addWalletToAlchemyWebhook(walletAddress: string) {
     return false;
   }
 
-  try {
-    const cleanAddress = walletAddress.trim().toLowerCase();
+  const cleanAddress = walletAddress.trim();
 
+  // Validar formato EVM address (0x + 40 caracteres hex)
+  if (!/^0x[a-fA-F0-9]{40}$/.test(cleanAddress)) {
+    console.error("[Alchemy API] Formato de dirección EVM inválido:", cleanAddress);
+    return false;
+  }
+
+  try {
     const response = await fetch("https://dashboard.alchemy.com/api/update-webhook-addresses", {
       method: "PATCH",
       headers: {
@@ -31,7 +37,7 @@ export async function addWalletToAlchemyWebhook(walletAddress: string) {
     const data = await response.json();
 
     if (!response.ok) {
-      console.error("[Alchemy API Error HTTP]:", response.status, data);
+      console.error("[Alchemy API Error HTTP]:", response.status, JSON.stringify(data, null, 2));
       return false;
     }
 
